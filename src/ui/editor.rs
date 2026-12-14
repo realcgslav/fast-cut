@@ -595,7 +595,11 @@ impl Editor {
             return None;
         }
         let Some((s, e)) = self.free_slot(s) else {
-            self.error(t!("Tu nie ma miejsca na napis.", "There is no room for a caption here."));
+            if self.map.duration <= 0.0 {
+                self.error(t!("Najpierw dodaj nagranie na oś czasu.", "Add a video to the timeline first."));
+            } else {
+                self.error(t!("Tu nie ma miejsca na napis.", "There is no room for a caption here."));
+            }
             return None;
         };
         let src = self.map.to_src(s);
@@ -619,6 +623,29 @@ impl Editor {
         self.focus_caption = Some(i);
         self.scroll_to_caption = Some(i);
         Some(i)
+    }
+
+    /// Opens caption `i` for typing in the captions panel, the one place where caption text is edited.
+    pub fn edit_caption_text(&mut self, i: usize, select_all: bool) {
+        let Some(t) = self.captions.get(i).map(|c| c.text()) else { return };
+        if self.player.is_playing() {
+            self.toggle_play();
+        }
+        self.editing = Some((i, t.clone(), t));
+        self.focus_caption = Some(i);
+        self.scroll_to_caption = Some(i);
+        self.select_all_on_focus = select_all;
+    }
+
+    /// New caption at timeline time `s` (see `add_text_caption`), opened for typing with its placeholder selected.
+    /// Text being typed elsewhere is kept first.
+    pub fn add_caption_and_edit(&mut self, s: f64) {
+        if let Some((i, buf, orig)) = self.editing.take() {
+            self.commit_caption(i, &buf, &orig);
+        }
+        if let Some(n) = self.add_text_caption(s) {
+            self.edit_caption_text(n, true);
+        }
     }
 
     /// Removes caption `i` from the caption track (the video stays as it is).

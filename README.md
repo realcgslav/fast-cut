@@ -22,7 +22,7 @@ The interface is available in English and Polish. It follows the system language
 **Captions**
 - Speech recognition with [ElevenLabs Scribe v2](https://elevenlabs.io/speech-to-text) (word-level timestamps, many languages).
   Only the parts of each recording that the edit uses are sent.
-- Caption track editing: add your own text captions, move them and change their timing on the timeline.
+- Captions by hand: write them in the captions panel, move them and set their timing on the timeline (no transcription needed).
 - Edit the text while keeping the timing; `|` splits a caption; find & replace; spelled-out numbers → digits (Polish).
 - Highlights and custom styles, 6 animations (Box, Pop, Word by word, Karaoke, Bounce, Clean) and 13 bundled typefaces.
 

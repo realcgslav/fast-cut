@@ -773,13 +773,7 @@ impl App {
                         Key::ArrowDown => ed.jump_caption(1),
                         Key::Enter => {
                             if let Some(i) = ed.caption_under_head() {
-                                let t = ed.captions[i].text();
-                                ed.editing = Some((i, t.clone(), t));
-                                ed.focus_caption = Some(i);
-                                ed.scroll_to_caption = Some(i);
-                                if ed.player.is_playing() {
-                                    ed.toggle_play();
-                                }
+                                ed.edit_caption_text(i, false);
                             }
                         }
                         Key::Escape => {
@@ -811,7 +805,7 @@ impl App {
                         Key::C if !ctrl => ed.split_at_playhead(),
                         Key::T if !ctrl => {
                             let h = ed.head;
-                            ed.add_text_caption(h);
+                            ed.add_caption_and_edit(h);
                         }
                         Key::Q => ed.trim_to_playhead(true),
                         Key::W => ed.trim_to_playhead(false),

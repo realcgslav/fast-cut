@@ -28,8 +28,9 @@ pub fn show(ui: &mut Ui, ed: &mut Editor) {
     let n = ed.captions.len();
     let doubts = ed.doubt_count();
     super::widgets::panel_head(ui, t!("Napisy", "Captions"), (n > 0).then(|| n.to_string()), |ui| {
-        if icon_btn(ui, ic::PLUS, t!("Nowy napis w miejscu głowicy (T)", "New caption at the playhead (T)"), false).clicked() {
-            add_and_edit(ed, ed.head);
+        if n > 0 && icon_btn(ui, ic::PLUS, t!("Nowy napis w miejscu głowicy (T)", "New caption at the playhead (T)"), false).clicked() {
+            let h = ed.head;
+            ed.add_caption_and_edit(h);
         }
         if !ed.p.words.is_empty() && icon_btn(ui, ic::ARROWS_CLOCKWISE, t!("Rozpoznaj mowę ponownie", "Transcribe again"), ed.show_transcribe).clicked() {
             ed.show_transcribe = !ed.show_transcribe;
@@ -123,18 +124,19 @@ pub fn show(ui: &mut Ui, ed: &mut Editor) {
             }));
             if !ed.doubt_only {
                 ui.add_space(4.0);
-                if button(ui, ic::WAVEFORM, t!("Rozpoznaj mowę", "Transcribe"), Kind::Primary).clicked() {
-                    ed.show_transcribe = true;
+                // without an API key, adding by hand is the way to go
+                let has_key = !crate::settings::get().elevenlabs_key.trim().is_empty();
+                let (tk, ak) = if has_key { (Kind::Primary, Kind::Normal) } else { (Kind::Normal, Kind::Primary) };
+                if button(ui, ic::PLUS, t!("Dodaj napis", "Add caption"), ak).on_hover_text(t!("W miejscu głowicy (T)", "At the playhead (T)")).clicked() {
+                    let h = ed.head;
+                    ed.add_caption_and_edit(h);
                 }
-                if button(ui, ic::PLUS, t!("Dodaj napis", "Add caption"), Kind::Normal)
-                    .on_hover_text(t!("W miejscu głowicy (T)", "At the playhead (T)"))
-                    .clicked()
-                {
-                    add_and_edit(ed, ed.head);
+                if button(ui, ic::WAVEFORM, t!("Rozpoznaj mowę", "Transcribe"), tk).clicked() {
+                    ed.show_transcribe = true;
                 }
             }
         });
-        ui.add_space(list_h - 120.0);
+        ui.add_space(list_h - 150.0);
     } else {
         let out = sa.show_rows(ui, ROW_H, rows.len(), |ui, range| {
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -149,7 +151,10 @@ pub fn show(ui: &mut Ui, ed: &mut Editor) {
         super::widgets::scroll_fades(ui, &out, PANEL);
     }
 
-    // —— text-based editing
+    // —— text-based editing (only once there is text)
+    if n == 0 {
+        return;
+    }
     ui.add_space(4.0);
     let sel = ed.selected_captions().len();
     ui.horizontal_wrapped(|ui| {
@@ -327,23 +332,8 @@ fn insert_button(ui: &mut Ui, ed: &mut Editor, rows: &[(usize, egui::Rect)]) {
     if resp.clicked() && slot.is_some() {
         if let Some(c) = ed.captions.get(i) {
             let at = c.words.last().map(|w| w.end).unwrap_or(c.end);
-            add_and_edit(ed, at);
+            ed.add_caption_and_edit(at);
         }
-    }
-}
-
-/// New caption at timeline time `s`, opened for typing with its placeholder text selected.
-fn add_and_edit(ed: &mut Editor, s: f64) {
-    if ed.player.is_playing() {
-        ed.toggle_play();
-    }
-    if let Some((i, buf, orig)) = ed.editing.take() {
-        ed.commit_caption(i, &buf, &orig);
-    }
-    if let Some(n) = ed.add_text_caption(s) {
-        let t = ed.captions[n].text();
-        ed.editing = Some((n, t.clone(), t));
-        ed.select_all_on_focus = true;
     }
 }
 
@@ -479,8 +469,7 @@ fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) -> egui::Re
                 ed.toggle_play();
             }
             ed.seek_seq(seq + 0.001);
-            ed.editing = Some((i, text.clone(), text.clone()));
-            ed.focus_caption = Some(i);
+            ed.edit_caption_text(i, false);
         }
     }
     if let Some((fi, _, _)) = ed.focus_caption.map(|f| (f, 0, 0)) {

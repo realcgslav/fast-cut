@@ -17,11 +17,10 @@ First public release.
   6 animations and 13 bundled fonts, highlights and custom styles, find and replace, Polish number words to digits.
 - Transcription sends only the parts of each file the edit uses (plus a short margin); parts revealed later
   can be transcribed on their own without replacing corrected captions.
-- Caption track editing: captions are objects on the timeline. Click empty track space (a ghost shows where the
-  caption goes), press `T`, or use `+` under a row in the captions list to add one; double-click to type in place;
-  drag to move, drag the edge handles to retime; delete a caption without cutting the video (trash icon on the
-  hovered row, or erase its text). `+` in the captions panel header adds one at the playhead, also when there are
-  no captions yet.
+- Captions you add by hand. The captions panel is where text is written: `+` under any row adds a caption after
+  it, `+` in the panel header (or `T`) adds one at the playhead, the trash icon deletes one (the video stays).
+  The timeline is where time is set: drag a caption to move it, drag its edge handles to retime it,
+  double-click empty caption track space to add one there. Works without transcription too.
 - Text-based editing: delete captions to cut the video, shorten pauses.
 - Branding: corner logo and an end-card video of your own.
 - Export presets for social platforms, Discord size limits, masters and drafts; NVENC, Quick Sync and AMF hardware encoding.

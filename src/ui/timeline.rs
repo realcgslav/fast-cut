@@ -115,10 +115,6 @@ pub struct TimelineState {
     /// layout from the last frame: tracks (kind, y, height), left edge, scroll, px/s
     last_layout: Vec<(Lane, f32, f32)>,
     last_x: (f32, f32, f32, f32),
-    /// timeline time where the caption track's context menu was opened
-    cap_menu_at: f64,
-    /// caption edited in place on the timeline: (caption index, text being typed, original text, focus requested)
-    cap_edit: Option<(usize, String, String, bool)>,
 }
 
 impl Default for TimelineState {
@@ -138,8 +134,6 @@ impl Default for TimelineState {
             slip_armed: false,
             last_layout: vec![],
             last_x: (0.0, 0.0, 0.0, 0.0),
-            cap_menu_at: 0.0,
-            cap_edit: None,
         }
     }
 }
@@ -324,9 +318,6 @@ impl TimelineState {
                 Lane::Ovl(t) if vt > 1 && !ed.p.overlays.iter().any(|o| o.track == t) => {
                     small(ic::X, t!("Usuń pustą ścieżkę", "Remove empty track"), false, 0, 1);
                 }
-                Lane::Cap => {
-                    small(ic::PLUS, t!("Dodaj napis w miejscu głowicy (T)", "Add a caption at the playhead (T)"), false, 3, 0);
-                }
                 _ => {}
             }
             if head_click && track_action.is_none() {
@@ -366,10 +357,6 @@ impl TimelineState {
                 ed.p.main_muted = !ed.p.main_muted;
                 ed.update_audio();
                 ed.touch();
-            }
-            Some((Lane::Cap, 3)) => {
-                let h = ed.head;
-                ed.add_text_caption(h);
             }
             Some((Lane::Ovl(t), 2)) => ed.active_vtrack = t,
             Some((Lane::Aud(k), 2)) => ed.active_atrack = k,
@@ -440,52 +427,34 @@ impl TimelineState {
         }
 
         // —— N1: captions
-        // Blocks are objects: drag the body to move, the thin edge handles to retime, double-click to type.
-        // Empty track: a ghost of the new caption follows the pointer; click adds it.
+        // The track handles time: drag a block to move it, its thin edge handles to retime it. Text is typed in
+        // the captions panel. Over empty track space a ghost shows where a new caption would go; double-click adds it.
         let cap_lane = lane(y_cap, CAP_H).intersect(body_l);
         let cap_bg = ui.interact(cap_lane, ui.id().with("cap-bg"), Sense::click());
-        if cap_bg.secondary_clicked() {
-            if let Some(q) = cap_bg.interact_pointer_pos() {
-                self.cap_menu_at = s_of(q.x);
-            }
-        }
         if self.drag.is_none() && ed.tool == Tool::Select {
             if let Some(q) = cap_bg.hover_pos() {
                 if let Some((ga, gb)) = ed.free_slot(s_of(q.x)) {
                     let gr = Rect::from_min_max(egui::pos2(x_of(ga) + 0.5, y_cap + 2.0), egui::pos2(x_of(gb) - 0.5, y_cap + CAP_H - 2.0));
-                    bp.rect(gr, CornerRadius::same(5), CAP_LANE.gamma_multiply(0.25), Stroke::new(1.0, CAP_LANE.gamma_multiply(0.9)), StrokeKind::Inside);
+                    bp.rect(gr, CornerRadius::same(5), CAP_LANE.gamma_multiply(0.2), Stroke::new(1.0, CAP_LANE.gamma_multiply(0.8)), StrokeKind::Inside);
                     super::widgets::text_fit(
                         &bp.with_clip_rect(gr.shrink(2.0).intersect(body_l)),
                         egui::pos2(gr.left() + 6.0, gr.center().y),
                         Align2::LEFT_CENTER,
-                        format!("{}  {}", ic::PLUS, t!("Nowy napis", "New caption")),
+                        format!("{}  {}", ic::PLUS, t!("Dwuklik: nowy napis", "Double-click: new caption")),
                         FontId::new(11.0, medium()),
                         DIM,
                         gr.width() - 10.0,
                     );
-                    hover_cursor = Some(egui::CursorIcon::Copy);
-                    if cap_bg.clicked() {
-                        let at = s_of(q.x);
-                        if let Some(n) = ed.add_text_caption(at) {
-                            let t = ed.captions[n].text();
-                            ed.focus_caption = None;
-                            ed.editing = None;
-                            self.cap_edit = Some((n, t.clone(), t, false));
-                        }
-                    }
                 }
             }
         }
-        if cap_bg.clicked() && self.cap_edit.is_none() {
+        if cap_bg.double_clicked() {
+            if let Some(q) = cap_bg.interact_pointer_pos() {
+                ed.add_caption_and_edit(s_of(q.x));
+            }
+        } else if cap_bg.clicked() {
             ed.clear_selection();
         }
-        let menu_at = self.cap_menu_at;
-        cap_bg.context_menu(|ui| {
-            if ui.button(t!("Dodaj napis tutaj", "Add caption here")).clicked() {
-                ed.add_text_caption(menu_at);
-                ui.close();
-            }
-        });
         let caps: Vec<(usize, f64, f64, String, bool, bool, bool)> = ed
             .captions
             .iter()
@@ -496,7 +465,6 @@ impl TimelineState {
             Some(Drag::Cap(cd)) => cd.idx.first().copied(),
             _ => None,
         };
-        let mut edit_rect: Option<Rect> = None;
         for (i, a, b, text, sel, em, doubt) in caps {
             let (xa, xb) = (x_of(a), x_of(b).max(x_of(a) + 2.0));
             if !visible(xa, xb) {
@@ -537,10 +505,7 @@ impl TimelineState {
                     );
                 }
             }
-            let editing_here = self.cap_edit.as_ref().is_some_and(|e| e.0 == i);
-            if editing_here {
-                edit_rect = Some(r);
-            } else if r.width() > 18.0 {
+            if r.width() > 18.0 {
                 let pc = bp.with_clip_rect(r.shrink2(Vec2::new(hw + 2.0, 3.0)).intersect(body_l));
                 super::widgets::text_fit(
                     &pc,
@@ -566,10 +531,7 @@ impl TimelineState {
                 let _ = a;
             }
             if resp.double_clicked() {
-                let t = ed.captions[i].text();
-                ed.focus_caption = None;
-                ed.editing = None;
-                self.cap_edit = Some((i, t.clone(), t, false));
+                ed.edit_caption_text(i, false);
             }
             if resp.drag_started() && ed.tool == Tool::Select {
                 if let Some(q) = ui.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos()) {
@@ -589,64 +551,14 @@ impl TimelineState {
                     ed.select_caption(i, false, false);
                 }
                 if ui.button(t!("Edytuj tekst", "Edit text")).clicked() {
-                    let t = ed.captions[i].text();
-                    ed.focus_caption = None;
-                    ed.editing = None;
-                    self.cap_edit = Some((i, t.clone(), t, false));
+                    ed.edit_caption_text(i, false);
                     ui.close();
                 }
-                if ui.button(t!("Nowy napis po tym", "New caption after this one")).clicked() {
-                    if let Some(at) = ed.captions.get(i).and_then(|c| c.words.last()).map(|w| w.end) {
-                        if let Some(n) = ed.add_text_caption(at) {
-                            let t = ed.captions[n].text();
-                            ed.focus_caption = None;
-                            ed.editing = None;
-                            self.cap_edit = Some((n, t.clone(), t, false));
-                        }
-                    }
-                    ui.close();
-                }
-                if ui.button(t!("Usuń napis (obraz zostaje)", "Delete caption (keep the video)")).clicked() {
+                if ui.button(t!("Usuń napis (obraz zostaje)", "Delete caption (the video stays)")).clicked() {
                     ed.delete_selected_captions();
                     ui.close();
                 }
             });
-        }
-        // typing in place: a field over the block, at least wide enough for a few words
-        if let Some((i, mut buf, orig, focused)) = self.cap_edit.take() {
-            if let Some(r) = edit_rect {
-                let fr = Rect::from_min_size(r.min, Vec2::new(r.width().max(200.0), r.height()));
-                let mut done = false;
-                let mut cancel = false;
-                egui::Area::new(ui.id().with("cap-edit")).order(egui::Order::Foreground).fixed_pos(fr.min).show(&ctx, |ui| {
-                    egui::Frame::NONE
-                        .fill(RAISED2)
-                        .stroke(Stroke::new(1.5, ACCENT_HI))
-                        .corner_radius(CornerRadius::same(5))
-                        .inner_margin(egui::Margin::symmetric(6, 0))
-                        .show(ui, |ui| {
-                            let te = egui::TextEdit::singleline(&mut buf)
-                                .font(FontId::new(12.5, medium()))
-                                .frame(egui::Frame::NONE)
-                                .desired_width(fr.width() - 12.0)
-                                .min_size(Vec2::new(0.0, fr.height() - 2.0))
-                                .vertical_align(egui::Align::Center);
-                            let te = ui.add(te);
-                            if !focused {
-                                te.request_focus();
-                            }
-                            cancel = ui.input(|i| i.key_pressed(egui::Key::Escape));
-                            done = te.lost_focus() || (focused && !te.has_focus());
-                        });
-                });
-                if cancel {
-                    // nothing to keep
-                } else if done {
-                    ed.commit_caption(i, &buf, &orig);
-                } else {
-                    self.cap_edit = Some((i, buf, orig, true));
-                }
-            }
         }
 
         // —— V2: overlays
