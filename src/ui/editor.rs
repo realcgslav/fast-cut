@@ -673,6 +673,9 @@ impl Editor {
             keep
         });
         self.sel_anchor = None;
+        // caption numbers shift: an open text field would point at another caption
+        self.editing = None;
+        self.focus_caption = None;
         self.regroup();
         self.touch();
         self.toast(t!(

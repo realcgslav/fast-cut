@@ -142,10 +142,18 @@ pub fn show(ui: &mut Ui, ed: &mut Editor) {
             ui.spacing_mut().item_spacing.y = 0.0;
             let mut row_rects = vec![];
             for ri in range {
+                // a row may delete, split or merge captions: the remaining rows are stale until the next frame
+                if ed.captions.len() != n {
+                    break;
+                }
                 let r = caption_row(ui, ed, rows[ri], active == Some(rows[ri]));
                 row_rects.push((rows[ri], r));
             }
-            insert_button(ui, ed, &row_rects);
+            if ed.captions.len() == n {
+                insert_button(ui, ed, &row_rects);
+            } else {
+                ui.ctx().request_repaint();
+            }
         });
         ui.data_mut(|d| d.insert_temp(egui::Id::new("caplist-off"), out.state.offset.y));
         super::widgets::scroll_fades(ui, &out, PANEL);
@@ -339,7 +347,9 @@ fn insert_button(ui: &mut Ui, ed: &mut Editor, rows: &[(usize, egui::Rect)]) {
 
 fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) -> egui::Rect {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_H), Sense::click());
-    let cap = &ed.captions[i];
+    let Some(cap) = ed.captions.get(i) else {
+        return ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_H), Sense::hover()).0;
+    };
     let sel = ed.is_selected(cap);
     let em = cap.words[0].em;
     let doubt = cap.words.iter().any(|w| w.doubt);
@@ -474,8 +484,9 @@ fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) -> egui::Re
     }
     if let Some((fi, _, _)) = ed.focus_caption.map(|f| (f, 0, 0)) {
         if fi == i && !editing {
-            let t = ed.captions[i].text();
-            ed.editing = Some((i, t.clone(), t));
+            if let Some(t) = ed.captions.get(i).map(|c| c.text()) {
+                ed.editing = Some((i, t.clone(), t));
+            }
         }
     }
     rect
@@ -484,4 +495,45 @@ fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) -> egui::Re
 fn readable(c: Color32) -> Color32 {
     let l = 0.299 * c.r() as f32 + 0.587 * c.g() as f32 + 0.114 * c.b() as f32;
     if l < 90.0 { super::widgets::lerp_color(c, Color32::WHITE, 0.55) } else { c }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Clicks the trash icon of caption rows in the real panel: deleting must never panic.
+    #[test]
+    #[ignore = "needs FFmpeg and TEST_VIDEO"]
+    fn deleting_from_the_list_does_not_panic() {
+        use crate::core::captions::Word;
+        let video = std::path::PathBuf::from(std::env::var("TEST_VIDEO").unwrap());
+        let mut p = crate::ui::editor::new_project("panel-test", &[video], None).unwrap();
+        for k in 0..6 {
+            p.words.push(Word { manual: true, break_after: true, ..Word::new(&format!("w{k}"), k as f64, k as f64 + 0.9) });
+        }
+        let mut ed = super::Editor::open(p, std::sync::Arc::new(crate::media::store::Store::new()));
+        let ctx = egui::Context::default();
+        crate::ui::theme::install(&ctx);
+        let mut events: Vec<egui::Event> = vec![];
+        let mut frame = |ed: &mut super::Editor, events: Vec<egui::Event>| {
+            let input =
+                egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(500.0, 900.0))), events, ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show_inside(ui, |ui| super::show(ui, ed));
+            });
+            out.textures_delta.clear();
+        };
+        frame(&mut ed, vec![]);
+        let start = ed.captions.len();
+        assert_eq!(start, 6);
+        // the trash sits at the right end of each row; sweep down the panel clicking it
+        for y in (40..700).step_by(6) {
+            let pos = egui::pos2(500.0 - 8.0 - 6.0 - 14.0, y as f32);
+            events.push(egui::Event::PointerMoved(pos));
+            frame(&mut ed, std::mem::take(&mut events));
+            frame(&mut ed, vec![egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() }]);
+            frame(&mut ed, vec![egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() }]);
+            frame(&mut ed, vec![]);
+        }
+        eprintln!("captions: {start} -> {}", ed.captions.len());
+        assert!(ed.captions.len() < start, "no caption was deleted");
+    }
 }

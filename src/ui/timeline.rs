@@ -472,7 +472,7 @@ impl TimelineState {
             }
             let r = Rect::from_min_max(egui::pos2(xa + 0.5, y_cap + 2.0), egui::pos2(xb - 0.5, y_cap + CAP_H - 2.0));
             let resp = ui.interact(r.intersect(body_l), ui.id().with(("cap", i)), Sense::click_and_drag());
-            let active = sel || resp.hovered() || dragging_cap.is_some_and(|w| ed.captions[i].word_idx.contains(&w));
+            let active = sel || resp.hovered() || dragging_cap.is_some_and(|w| ed.captions.get(i).is_some_and(|c| c.word_idx.contains(&w)));
             let col = if sel {
                 ACCENT
             } else if em {
