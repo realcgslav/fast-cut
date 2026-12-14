@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Downloads an FFmpeg release for the given OS and packs it into vendor/ (see tools/pack-ffmpeg.sh).
-#   windows: gyan.dev "release essentials" build (GPLv3)
-#   linux:   BtbN/FFmpeg-Builds, newest release branch, static linux64-gpl (GPLv3)
+# Downloads an FFmpeg build for the given OS and packs it into vendor/ (see tools/pack-ffmpeg.sh).
+# Source: FFmpeg-Builds (formerly BtbN/FFmpeg-Builds), release "latest", newest release branch (not master),
+# GPL static build:
+#   windows: ffmpeg-nX.Y-latest-win64-gpl-X.Y.zip
+#   linux:   ffmpeg-nX.Y-latest-linux64-gpl-X.Y.tar.xz
 # Usage: tools/fetch-ffmpeg.sh windows|linux
 set -euo pipefail
 os=${1:?usage: fetch-ffmpeg.sh windows|linux}
@@ -10,26 +12,23 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 case "$os" in
-  windows)
-    curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 -o "$work/ff.zip" https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
-    unzip -q "$work/ff.zip" -d "$work"
-    dir=$(dirname "$(find "$work" -path '*/bin/ffmpeg.exe' | head -1)")
-    lic="$dir/../LICENSE"
-    ;;
-  linux)
-    # highest release version (ffmpeg-nX.Y-latest-linux64-gpl-X.Y.tar.xz), not master
-    auth=()
-    [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
-    name=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 "${auth[@]}" https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest \
-      | grep -oE 'ffmpeg-n[0-9.]+-latest-linux64-gpl-[0-9.]+\.tar\.xz' | sort -uV | tail -1)
-    [ -n "$name" ] || { echo "no matching BtbN build found" >&2; exit 1; }
-    echo "downloading $name"
-    curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 -o "$work/ff.tar.xz" "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$name"
-    tar -xJf "$work/ff.tar.xz" -C "$work"
-    dir=$(dirname "$(find "$work" -path '*/bin/ffmpeg' -type f | head -1)")
-    lic="$dir/../LICENSE.txt"
-    ;;
+  windows) pattern='ffmpeg-n[0-9.]+-latest-win64-gpl-[0-9.]+\.zip'; exe=ffmpeg.exe ;;
+  linux) pattern='ffmpeg-n[0-9.]+-latest-linux64-gpl-[0-9.]+\.tar\.xz'; exe=ffmpeg ;;
   *) echo "unknown OS: $os (expected windows or linux)" >&2; exit 1 ;;
 esac
 
-"$root/tools/pack-ffmpeg.sh" "$dir" "$lic"
+repo=FFmpeg-Builds/FFmpeg-Builds
+get() { curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 "$@"; }
+auth=()
+[ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+name=$(get "${auth[@]}" "https://api.github.com/repos/$repo/releases/tags/latest" | grep -oE "$pattern" | sort -uV | tail -1)
+[ -n "$name" ] || { echo "no matching FFmpeg build found" >&2; exit 1; }
+echo "downloading $name"
+get -o "$work/$name" "https://github.com/$repo/releases/download/latest/$name"
+case "$name" in
+  *.zip) unzip -q "$work/$name" -d "$work" ;;
+  *) tar -xJf "$work/$name" -C "$work" ;;
+esac
+dir=$(dirname "$(find "$work" -path "*/bin/$exe" -type f | head -1)")
+
+"$root/tools/pack-ffmpeg.sh" "$dir" "$dir/../LICENSE.txt"

@@ -171,9 +171,9 @@ packaging/    Linux desktop entry and installer
 
 Fast Cut is released under the [MIT License](LICENSE).
 
-Release binaries embed **FFmpeg**, licensed under the GPL v3: Windows builds from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/),
-Linux builds from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). FFmpeg runs as a separate process, and its
-license text is unpacked next to it. Source code: <https://ffmpeg.org>.
+Release binaries embed **FFmpeg** (static GPL builds from [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds)),
+licensed under the GPL v3. FFmpeg runs as a separate process, and its license text is unpacked next to it.
+Source code: <https://ffmpeg.org>.
 
 The typefaces in `assets/` are licensed under the [SIL Open Font License 1.1](assets/fonts/OFL-Jost.txt):
 Jost, TikTok Sans, Montserrat, Poppins, Inter, Rubik, Archivo Black, Anton, Bebas Neue and Bangers.
