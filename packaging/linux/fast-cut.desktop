@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Fast Cut
+GenericName=Video Editor
+Comment=Edit short videos with word-by-word captions
+Exec=fast-cut %F
+Icon=applications-multimedia
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+MimeType=video/mp4;video/quicktime;video/x-matroska;video/webm;
+StartupWMClass=fast-cut
