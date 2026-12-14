@@ -97,7 +97,9 @@ pub fn show(ui: &mut Ui, ed: &mut Editor) {
     }
 
     // —— list
-    let foot_h = 92.0;
+    // the footer's height as measured in the last frame (its buttons wrap to a second row with a narrow panel)
+    let foot_id = egui::Id::new("caplist-foot-h");
+    let foot_h = if n == 0 { 0.0 } else { ui.data(|d| d.get_temp::<f32>(foot_id)).unwrap_or(92.0) };
     let list_h = (ui.available_height() - foot_h).max(80.0);
     let rows: Vec<usize> = if ed.doubt_only { (0..n).filter(|&i| ed.captions[i].words.iter().any(|w| w.doubt)).collect() } else { (0..n).collect() };
     let active = ed.caption_under_head();
@@ -176,6 +178,7 @@ pub fn show(ui: &mut Ui, ed: &mut Editor) {
     if n == 0 {
         return;
     }
+    let foot_top = ui.cursor().top();
     ui.add_space(4.0);
     let sel = ed.selected_captions().len();
     ui.horizontal_wrapped(|ui| {
@@ -204,6 +207,11 @@ pub fn show(ui: &mut Ui, ed: &mut Editor) {
         super::widgets::kbd(ui, "?");
         ui.label(muted(t!("skróty", "shortcuts")));
     });
+    let h = ui.cursor().top() - foot_top + ui.spacing().item_spacing.y;
+    if (h - foot_h).abs() > 0.5 {
+        ui.data_mut(|d| d.insert_temp(foot_id, h));
+        ui.ctx().request_repaint();
+    }
 }
 
 fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {

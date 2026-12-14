@@ -1,4 +1,9 @@
-# Fast Cut
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png">
+    <img src="docs/images/logo-light.png" alt="Fast Cut" width="380">
+  </picture>
+</h1>
 
 [![CI](https://github.com/realcgslav/fast-cut/actions/workflows/ci.yml/badge.svg)](https://github.com/realcgslav/fast-cut/actions/workflows/ci.yml)
 [![Release](https://github.com/realcgslav/fast-cut/actions/workflows/release.yml/badge.svg)](https://github.com/realcgslav/fast-cut/actions/workflows/release.yml)
@@ -10,6 +15,19 @@ Written in Rust, runs on Windows and Linux, ships as a single executable with FF
 > **Beta.** Fast Cut is in active development; expect rough edges and report bugs in the issue tracker.
 
 The interface is available in English and Polish. It follows the system language and can be switched in **Settings**.
+
+![The editor: captions list, vertical preview with word-by-word captions, style inspector and the timeline](docs/images/screenshot-editor.png)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/screenshot-caption.png" alt="A highlighted caption selected, with its own style and an image overlay on V2"></td>
+    <td width="50%"><img src="docs/images/screenshot-home.png" alt="Start screen: new video and recent projects"></td>
+  </tr>
+  <tr>
+    <td align="center">Captions are objects: select one to restyle, move or cut it from the video</td>
+    <td align="center">Start a project from one or more videos</td>
+  </tr>
+</table>
 
 ## Features
 

@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   link, and the SIL OFL license of every bundled typeface (each family's own copyright notice).
 - Contributing guide, security policy and issue templates.
 
+### Fixed
+- Captions panel: with a selection, the footer buttons wrap to a second row and the list now makes room for
+  it instead of cutting off the hint below.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added
