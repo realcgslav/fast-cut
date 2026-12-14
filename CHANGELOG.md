@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
+### Added
+- VA-API hardware encoding on Linux (Intel, AMD): H.264, HEVC and AV1 export presets, shown when the
+  encoder works on the machine. Quality levels matched to the CPU export by SSIM.
+- About (ⓘ in the title bar, next to Settings, on every screen): version, JLD Group Łukasz Dudzic,
+  jldgroup.pl, lukaszdudzic.pl, licences. "BETA" label next to the app name.
+
 ### Changed
 - Speech recognition uses ElevenLabs Scribe v3 (`scribe_v3`). Key terms are cleaned up to the API limits
   (at most 50 characters and 5 words each, no `<>{}[]\`) instead of failing the request.
@@ -13,21 +21,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Captions list: the review and emphasis markers stay visible and explain themselves on hover (the review
   tooltip names the unsure words); the trash icon has its own place next to them. The `+` for a new caption
   sits in the middle of the row edge.
-
-- The Box caption template and rounded overlays no longer use the old brand's tab corner (only one corner
-  rounded); they have all corners rounded, the same in the preview and the export.
-
-### Added
-- About (ⓘ in the title bar, next to Settings, on every screen): version, JLD Group Łukasz Dudzic,
-  jldgroup.pl, lukaszdudzic.pl, licences. "BETA" label next to the app name.
-- VA-API hardware encoding on Linux (Intel, AMD): H.264, HEVC and AV1 export presets, shown when the
-  encoder works on the machine. Quality levels matched to the CPU export by SSIM.
+- The Box caption template and rounded overlays have all corners rounded, the same in the preview and the
+  export (no more single rounded corner from the old branding).
 
 ### Fixed
-- The trash icon on recent project cards did not react (the card stopped counting as hovered once the
-  pointer was over the icon).
-- Captions list rows drifted while scrolling (the list counted a different row pitch than it drew), which
-  could push the selected caption out of view.
+- The trash icon on recent project cards did not react.
+- Captions list rows drifted while scrolling, which could push the selected caption out of view.
 
 ## [0.3.0] - 2026-12-14
 
@@ -52,5 +51,6 @@ First public release.
   pastel red accent.
 - Windows and Linux (Wayland and X11) builds with FFmpeg embedded; Linux desktop entry and installer.
 
-[Unreleased]: https://github.com/realcgslav/fast-cut/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/realcgslav/fast-cut/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/realcgslav/fast-cut/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/realcgslav/fast-cut/releases/tag/v0.3.0

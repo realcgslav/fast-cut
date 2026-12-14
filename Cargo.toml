@@ -1,6 +1,6 @@
 [package]
 name = "fast-cut"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 description = "Desktop editor for short vertical videos with word-by-word captions"
 authors = ["Łukasz Dudzic"]

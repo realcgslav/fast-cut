@@ -147,8 +147,8 @@ Builds a project with cuts, zooms, an overlay, speech and hand-added captions, r
 1. Bump `version` in `Cargo.toml`, add a `CHANGELOG.md` entry and commit.
 2. Tag and push:
    ```sh
-   git tag v0.4.0
-   git push origin master v0.4.0
+   git tag v0.5.0
+   git push origin master v0.5.0
    ```
 3. The workflow publishes a GitHub release with both binaries. The tag must match the version in `Cargo.toml`.
 
