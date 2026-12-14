@@ -67,7 +67,7 @@ fn selection(ui: &mut Ui, ed: &mut Editor) {
                             "captions"
                         }
                     ))
-                    .font(FontId::new(13.5, bold())),
+                    .font(FontId::new(T_BODY, bold())),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if super::widgets::icon_btn(ui, ic::X, t!("Odznacz (Esc)", "Deselect (Esc)"), false).clicked() {
@@ -128,7 +128,7 @@ fn item(ui: &mut Ui, ed: &mut Editor) {
         |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.add(egui::Label::new(RichText::new(title).font(FontId::new(13.5, bold()))).truncate());
+                ui.add(egui::Label::new(RichText::new(title).font(FontId::new(T_BODY, bold()))).truncate());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if button(ui, "", t!("Gotowe", "Done"), Kind::Ghost).clicked() {
                         ed.clip_sel.clear();
@@ -182,7 +182,7 @@ fn item(ui: &mut Ui, ed: &mut Editor) {
                             r.center() - Vec2::new(0.0, 8.0),
                             if landscape { Vec2::new(40.0, 22.5) } else { Vec2::new(22.0, 39.0) },
                         );
-                        ui.painter().rect_filled(fr, CornerRadius::same(2), Color32::from_rgb(0x30, 0x30, 0x48));
+                        ui.painter().rect_filled(fr, CornerRadius::same(2), LINE2);
                         let b = box_geo(fr.width() as f64, fr.height() as f64, meta.0, meta.1, &Look::preset(u), image);
                         let br = egui::Rect::from_center_size(fr.min + Vec2::new(b.cx as f32, b.cy as f32), Vec2::new(b.w as f32, b.h as f32)).intersect(fr);
                         ui.painter().rect_filled(br, CornerRadius::same(2), if selected { ACCENT_HI } else { DIM });
@@ -308,7 +308,7 @@ fn item(ui: &mut Ui, ed: &mut Editor) {
             });
             if clip.is_some() {
                 ui.add_space(6.0);
-                ui.label(RichText::new(t!("AUTO-ZBLIŻENIA", "AUTO ZOOM")).font(FontId::new(11.0, bold())).color(DIM));
+                ui.label(section_label(t!("AUTO-ZBLIŻENIA", "AUTO ZOOM")));
                 let modes = [t!("Po cięciach", "After cuts"), t!("Co kilka sekund", "Every few seconds"), t!("Losowo", "Random")];
                 let cur = match ed.p.zoom.mode {
                     ZoomMode::Naprzemian => 0,
@@ -370,7 +370,7 @@ fn audio_item(ui: &mut Ui, ed: &mut Editor) {
         |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.add(egui::Label::new(RichText::new(format!("{} A{} · {name}", ic::MUSIC_NOTES, c.track + 2)).font(FontId::new(13.5, bold()))).truncate());
+                ui.add(egui::Label::new(RichText::new(format!("{} A{} · {name}", ic::MUSIC_NOTES, c.track + 2)).font(FontId::new(T_BODY, bold()))).truncate());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if button(ui, "", t!("Gotowe", "Done"), Kind::Ghost).clicked() {
                         ed.aud_sel.clear();
@@ -442,7 +442,13 @@ fn style_sections(ui: &mut Ui, ed: &mut Editor) {
                         p.text(egui::pos2(b.right() + 6.0, b.center().y), Align2::LEFT_CENTER, t!("MÓWI", "WORD"), FontId::new(11.0, bold()), Color32::WHITE);
                     }
                     Preset::Karaoke => {
-                        p.text(sample.left_center(), Align2::LEFT_CENTER, "KARA", FontId::new(12.0, bold()), Color32::from_rgb(0xDC, 0xCF, 0xFF));
+                        p.text(
+                            sample.left_center(),
+                            Align2::LEFT_CENTER,
+                            "KARA",
+                            FontId::new(12.0, bold()),
+                            crate::ui::theme::c32(crate::core::style::CAPTION_CREAM),
+                        );
                         p.text(sample.left_center() + Vec2::new(36.0, 0.0), Align2::LEFT_CENTER, "OKE", FontId::new(12.0, bold()), Color32::WHITE);
                     }
                     Preset::Clean => {

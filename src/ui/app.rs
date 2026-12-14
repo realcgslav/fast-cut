@@ -340,12 +340,9 @@ impl eframe::App for App {
         if !fullscreen {
             window_resize(&ctx);
             let mut go_home = false;
-            egui::Panel::top("titlebar")
-                .exact_size(46.0)
-                .frame(egui::Frame::NONE.fill(Color32::from_rgb(0x0C, 0x0C, 0x15)).stroke(Stroke::new(1.0, LINE)))
-                .show(ui, |ui| {
-                    go_home = self.title_bar(ui);
-                });
+            egui::Panel::top("titlebar").exact_size(46.0).frame(egui::Frame::NONE.fill(FIELD).stroke(Stroke::new(1.0, LINE))).show(ui, |ui| {
+                go_home = self.title_bar(ui);
+            });
             if go_home {
                 self.close_editor();
             }
@@ -428,7 +425,7 @@ fn default_title(files: &[PathBuf]) -> String {
     files.first().and_then(|f| f.file_stem()).map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
 }
 
-/// App mark (also the window icon): a play triangle with a diagonal cut on a violet tile.
+/// App mark (also the window icon): a play triangle with a diagonal cut on a red tile.
 fn app_mark(ui: &mut Ui, h: f32) {
     let (r, _) = ui.allocate_exact_size(Vec2::splat(h), Sense::hover());
     let p = ui.painter();
@@ -464,13 +461,12 @@ impl App {
             }
         }
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(BG)).show(ui, |ui| {
-            // background: soft violet glow
+            // background: soft accent glow
             let r = ui.max_rect();
             let p = ui.painter();
             for k in 0..14 {
                 let t = k as f32 / 14.0;
-                p.circle_filled(egui::pos2(r.left() + r.width() * 0.18, r.top() + 40.0), 520.0 * (1.0 - t) + 40.0, BRAND.gamma_multiply(0.012));
-                p.circle_filled(egui::pos2(r.right() - r.width() * 0.1, r.bottom() - 60.0), 420.0 * (1.0 - t) + 40.0, RED.gamma_multiply(0.008));
+                p.circle_filled(egui::pos2(r.left() + r.width() * 0.18, r.top() + 40.0), 520.0 * (1.0 - t) + 40.0, BRAND.gamma_multiply(0.006));
             }
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 let w = ui.available_width().min(1120.0);
@@ -490,18 +486,18 @@ impl App {
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
                     ui.set_width((ui.available_width() * 0.5).max(320.0));
-                    ui.label(RichText::new(t!("Nowy film", "New video")).font(FontId::new(30.0, bold())));
+                    ui.label(RichText::new(t!("Nowy film", "New video")).font(FontId::new(T_HERO, bold())));
                     ui.add_space(4.0);
                     ui.label(muted(t!("Wybierz jeden albo kilka filmów albo przeciągnij je na okno. Ustawią się na osi w tej kolejności. Potem rozpoznajesz mowę, tniesz, poprawiasz napisy i renderujesz.", "Choose one or more videos, or drag them onto the window. They are placed on the timeline in this order. Then transcribe, cut, fix the captions and export.")));
                     ui.add_space(14.0);
-                    ui.label(RichText::new(t!("FORMAT KADRU", "FRAME FORMAT")).font(FontId::new(11.0, bold())).color(DIM));
+                    ui.label(section_label(t!("FORMAT KADRU", "FRAME FORMAT")));
                     let names: Vec<&str> = FORMATS.iter().map(|f| lbl(f.0)).collect();
                     if let Some(i) = segmented(ui, &names, self.new_film.format) {
                         self.new_film.format = i;
                     }
                     ui.add_space(10.0);
-                    ui.label(RichText::new(t!("TYTUŁ", "TITLE")).font(FontId::new(11.0, bold())).color(DIM));
-                    egui::TextEdit::singleline(&mut self.new_film.title).hint_text(t!("Nazwa projektu", "Project name")).desired_width(f32::INFINITY).font(FontId::new(15.0, medium())).margin(Vec2::new(10.0, 8.0)).ui(ui);
+                    ui.label(section_label(t!("TYTUŁ", "TITLE")));
+                    egui::TextEdit::singleline(&mut self.new_film.title).hint_text(t!("Nazwa projektu", "Project name")).desired_width(f32::INFINITY).font(FontId::new(T_MD, medium())).margin(Vec2::new(10.0, 8.0)).ui(ui);
                     ui.add_space(12.0);
                     ui.horizontal(|ui| {
                         if button(ui, ic::PLUS, t!("Wybierz filmy", "Choose videos"), Kind::Normal).clicked() {
@@ -540,7 +536,7 @@ impl App {
                     ui.painter().rect(r, CornerRadius::same(16), if hover { ACCENT.gamma_multiply(0.12) } else { RAISED }, Stroke::new(1.5, if hover { ACCENT_HI } else { LINE2 }), StrokeKind::Inside);
                     if self.new_film.files.is_empty() {
                         ui.painter().text(r.center() - Vec2::new(0.0, 18.0), Align2::CENTER_CENTER, ic::FILM_REEL, FontId::proportional(40.0), if hover { ACCENT_HI } else { FAINT });
-                        ui.painter().text(r.center() + Vec2::new(0.0, 22.0), Align2::CENTER_CENTER, t!("Upuść tu filmy albo kliknij", "Drop videos here or click"), FontId::new(14.0, medium()), DIM);
+                        ui.painter().text(r.center() + Vec2::new(0.0, 22.0), Align2::CENTER_CENTER, t!("Upuść tu filmy albo kliknij", "Drop videos here or click"), FontId::new(T_BODY, medium()), DIM);
                         if resp.clicked() {
                             if let Some(f) = pick_files(true) {
                                 self.new_film.files.extend(f);
@@ -555,11 +551,11 @@ impl App {
                             let mut action: Option<(usize, i32)> = None;
                             for (i, f) in self.new_film.files.iter().enumerate() {
                                 ui.horizontal(|ui| {
-                                    ui.label(RichText::new(format!("{}", i + 1)).font(FontId::new(12.0, bold())).color(ACCENT_HI));
+                                    ui.label(RichText::new(format!("{}", i + 1)).font(FontId::new(T_SM, bold())).color(ACCENT_HI));
                                     ui.label(RichText::new(ic::FILM_STRIP).color(DIM));
                                     let name = f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                                     let size = std::fs::metadata(f).map(|m| crate::util::fmt_size(m.len())).unwrap_or_default();
-                                    ui.add(egui::Label::new(RichText::new(name).font(FontId::new(13.5, medium()))).truncate());
+                                    ui.add(egui::Label::new(RichText::new(name).font(FontId::new(T_BODY, medium()))).truncate());
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                         if icon_btn(ui, ic::X, t!("Usuń z listy", "Remove from list"), false).clicked() {
                                             action = Some((i, 0));
@@ -592,7 +588,7 @@ impl App {
         if self.projects.is_empty() {
             return;
         }
-        ui.label(RichText::new(t!("Ostatnie projekty", "Recent projects")).font(FontId::new(18.0, bold())));
+        ui.label(RichText::new(t!("Ostatnie projekty", "Recent projects")).font(FontId::new(T_LG, bold())));
         ui.add_space(10.0);
         let cols = ((ui.available_width() + 14.0) / 274.0).floor().max(1.0) as usize;
         let w = (ui.available_width() - 14.0 * (cols as f32 - 1.0)) / cols as f32;
@@ -622,7 +618,7 @@ impl App {
                 pa.rect_filled(tr, CornerRadius::same(6), BRAND.gamma_multiply(0.45));
                 pa.text(tr.center(), Align2::CENTER_CENTER, ic::PLAY, FontId::proportional(16.0), Color32::WHITE);
                 let x = r.left() + 92.0;
-                let name = pa.layout(p.name.clone(), FontId::new(15.0, bold()), TEXT, r.right() - x - 14.0);
+                let name = pa.layout(p.name.clone(), FontId::new(T_MD, bold()), TEXT, r.right() - x - 14.0);
                 pa.galley(egui::pos2(x, r.top() + 18.0), name, TEXT);
                 let dur = p.clips.iter().map(|c| c.end - c.start).sum::<f64>();
                 pa.text(
@@ -642,10 +638,10 @@ impl App {
                             "files"
                         }
                     ),
-                    FontId::new(12.0, medium()),
+                    FontId::new(T_SM, medium()),
                     DIM,
                 );
-                pa.text(egui::pos2(x, r.bottom() - 18.0), Align2::LEFT_CENTER, ago(p.updated), FontId::new(11.5, egui::FontFamily::Proportional), FAINT);
+                pa.text(egui::pos2(x, r.bottom() - 18.0), Align2::LEFT_CENTER, ago(p.updated), FontId::new(T_XS, egui::FontFamily::Proportional), FAINT);
                 if hov {
                     let dr = egui::Rect::from_min_size(egui::pos2(r.right() - 36.0, r.top() + 8.0), Vec2::splat(28.0));
                     let dresp = ui.interact(dr, ui.id().with(("del", i)), Sense::click());
@@ -669,7 +665,7 @@ impl App {
             let name = self.projects.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
             let m = egui::Modal::new(egui::Id::new("confirm-del")).show(ui.ctx(), |ui| {
                 ui.set_width(360.0);
-                ui.label(RichText::new(t!("Usunąć projekt?", "Delete project?")).font(FontId::new(18.0, bold())));
+                ui.label(RichText::new(t!("Usunąć projekt?", "Delete project?")).font(FontId::new(T_LG, bold())));
                 ui.label(muted(tf!(
                     "„{name}” zniknie z listy. Pliki filmów na dysku zostają.",
                     "“{name}” will be removed from the list. Video files on disk are kept."
@@ -852,7 +848,7 @@ impl App {
             return;
         }
         let mut open = true;
-        egui::Window::new(RichText::new(tf!("{}  Ustawienia", "{}  Settings", ic::GEAR_SIX)).font(FontId::new(16.0, bold())))
+        egui::Window::new(RichText::new(tf!("{}  Ustawienia", "{}  Settings", ic::GEAR_SIX)).font(FontId::new(T_MD, bold())))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -868,7 +864,7 @@ impl App {
             )
             .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
             .show(ctx, |ui| {
-                ui.label(RichText::new(t!("JĘZYK", "LANGUAGE")).font(FontId::new(11.0, bold())).color(DIM));
+                ui.label(section_label(t!("JĘZYK", "LANGUAGE")));
                 ui.horizontal(|ui| {
                     ui.add_sized([70.0, CTRL_H], egui::Label::new(RichText::new(t!("Język", "Language")).color(DIM)));
                     let cur = crate::settings::get().language;
@@ -884,7 +880,7 @@ impl App {
                     });
                 });
                 ui.add_space(10.0);
-                ui.label(RichText::new(t!("ROZPOZNAWANIE MOWY", "TRANSCRIPTION")).font(FontId::new(11.0, bold())).color(DIM));
+                ui.label(section_label(t!("ROZPOZNAWANIE MOWY", "TRANSCRIPTION")));
                 ui.label(muted(t!(
                     "Klucz API ElevenLabs (Scribe v2). Zostaje tylko na tym komputerze.",
                     "ElevenLabs API key (Scribe v2). Stored only on this computer."
@@ -898,7 +894,7 @@ impl App {
                     }
                 });
                 ui.add_space(10.0);
-                ui.label(RichText::new(t!("OPRAWA", "BRANDING")).font(FontId::new(11.0, bold())).color(DIM));
+                ui.label(section_label(t!("OPRAWA", "BRANDING")));
                 ui.label(muted(t!(
                     "Własne logo i tyłówka. W projekcie włączasz je w Inspektorze → Oprawa.",
                     "Your own logo and end card. Turn them on per project in Inspector → Branding."
@@ -952,7 +948,7 @@ impl App {
                 }
                 file_row(ui, t!("Tyłówka", "End card"), &st.outro_path, &["mp4", "mov", "mkv", "webm"], &|p| crate::settings::update(|s| s.outro_path = p));
                 ui.add_space(10.0);
-                ui.label(RichText::new("FFMPEG").font(FontId::new(11.0, bold())).color(DIM));
+                ui.label(section_label("FFMPEG"));
                 match crate::media::ffmpeg::tools_ready() {
                     None => {
                         ui.label(muted(t!("Przygotowuję FFmpeg…", "Preparing FFmpeg…")));
@@ -996,7 +992,7 @@ impl App {
                     });
                 });
                 ui.add_space(10.0);
-                ui.label(RichText::new(t!("PAMIĘĆ PODRĘCZNA", "CACHE")).font(FontId::new(11.0, bold())).color(DIM));
+                ui.label(section_label(t!("PAMIĘĆ PODRĘCZNA", "CACHE")));
                 let dir = crate::settings::cache_dir();
                 ui.label(muted(format!("{} · {}", dir.display(), crate::util::fmt_size(dir_size(&dir)))));
                 ui.horizontal(|ui| {
@@ -1044,7 +1040,7 @@ impl App {
                     .interactable(false)
                     .show(ctx, |ui| {
                         egui::Frame::NONE
-                            .fill(if *err { Color32::from_rgb(0x3A, 0x10, 0x1C) } else { RAISED2 })
+                            .fill(if *err { Color32::from_rgb(0x3A, 0x18, 0x18) } else { RAISED2 })
                             .stroke(Stroke::new(1.0, if *err { RED } else { LINE2 }))
                             .corner_radius(CornerRadius::same(12))
                             .inner_margin(egui::Margin::symmetric(14, 10))
@@ -1055,7 +1051,7 @@ impl App {
                                     ui.label(
                                         RichText::new(if *err { ic::WARNING_CIRCLE } else { ic::CHECK_CIRCLE })
                                             .color(if *err { RED } else { GREEN })
-                                            .size(16.0),
+                                            .size(T_MD),
                                     );
                                     ui.label(RichText::new(s).color(TEXT));
                                 });
@@ -1111,7 +1107,7 @@ fn dir_size(d: &std::path::Path) -> u64 {
 }
 
 fn pill(ui: &mut Ui, text: &str, col: Color32) {
-    let g = ui.painter().layout_no_wrap(text.to_string(), FontId::new(12.0, medium()), col);
+    let g = ui.painter().layout_no_wrap(text.to_string(), FontId::new(T_SM, medium()), col);
     let (r, _) = ui.allocate_exact_size(g.size() + Vec2::new(20.0, 10.0), Sense::hover());
     ui.painter().rect(r, CornerRadius::same(20), col.gamma_multiply(0.12), Stroke::new(1.0, col.gamma_multiply(0.5)), StrokeKind::Inside);
     ui.painter().galley(r.center() - g.size() / 2.0, g, col);
@@ -1240,11 +1236,11 @@ impl App {
         }
         ui.add_space(4.0);
         app_mark(ui, 17.0);
-        ui.label(RichText::new("Fast Cut").font(FontId::new(14.0, bold())).color(if self.editor.is_some() { DIM } else { TEXT }));
+        ui.label(RichText::new("Fast Cut").font(FontId::new(T_BODY, bold())).color(if self.editor.is_some() { DIM } else { TEXT }));
         if let Some(ed) = &mut self.editor {
             ui.label(RichText::new("/").color(FAINT));
             let r = egui::TextEdit::singleline(&mut ed.p.name)
-                .font(FontId::new(14.0, bold()))
+                .font(FontId::new(T_BODY, bold()))
                 .text_color(TEXT)
                 .frame(egui::Frame::NONE)
                 .clip_text(true)
@@ -1261,7 +1257,7 @@ impl App {
             }
             let (icon, word, col) = if ed.dirty { (ic::CIRCLE_NOTCH, t!("zapisuję", "saving"), DIM) } else { (ic::CHECK, t!("zapisano", "saved"), FAINT) };
             let txt = if narrow { icon.to_string() } else { format!("{icon} {word}") };
-            ui.label(RichText::new(txt).size(11.5).color(col)).on_hover_text(word);
+            ui.label(RichText::new(txt).size(T_XS).color(col)).on_hover_text(word);
             ui.add_space(6.0);
             // project format: a click opens the project settings
             let fps_s = format!("{:.2}", ed.fps()).trim_end_matches('0').trim_end_matches('.').replace('.', t!(",", "."));
@@ -1347,7 +1343,7 @@ impl App {
             .show(ctx, |ui| {
                 ui.set_width(440.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(t!("Ustawienia projektu", "Project settings")).font(FontId::new(18.0, bold())));
+                    ui.label(RichText::new(t!("Ustawienia projektu", "Project settings")).font(FontId::new(T_LG, bold())));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if icon_btn(ui, ic::X, t!("Zamknij", "Close"), false).clicked() {
                             close = true;
@@ -1359,7 +1355,7 @@ impl App {
                     "You can change the frame and frame rate at any time. Clips, overlays and captions adapt to the new frame."
                 )));
                 ui.add_space(12.0);
-                ui.label(RichText::new(t!("PROPORCJE KADRU", "ASPECT RATIO")).font(FontId::new(11.0, bold())).color(DIM));
+                ui.label(section_label(t!("PROPORCJE KADRU", "ASPECT RATIO")));
                 let names: Vec<&str> = ASPECTS.iter().map(|a| lbl(a.0)).collect();
                 if let Some(i) = segmented(ui, &names, form.aspect) {
                     form.aspect = i;
@@ -1367,21 +1363,21 @@ impl App {
                 ui.add_space(8.0);
                 let (w, h) = form.size();
                 if ASPECTS[form.aspect].1 == (0, 0) {
-                    ui.label(RichText::new(t!("ROZMIAR (PX)", "SIZE (PX)")).font(FontId::new(11.0, bold())).color(DIM));
+                    ui.label(section_label(t!("ROZMIAR (PX)", "SIZE (PX)")));
                     ui.horizontal(|ui| {
                         super::widgets::number(ui, 120.0, egui::DragValue::new(&mut form.w).range(240..=4096).speed(2).prefix(t!("Szer. ", "W ")));
                         ui.label(RichText::new(ic::X).color(FAINT));
                         super::widgets::number(ui, 120.0, egui::DragValue::new(&mut form.h).range(240..=4096).speed(2).prefix(t!("Wys. ", "H ")));
                     });
                 } else {
-                    ui.label(RichText::new(t!("ROZDZIELCZOŚĆ", "RESOLUTION")).font(FontId::new(11.0, bold())).color(DIM));
+                    ui.label(section_label(t!("ROZDZIELCZOŚĆ", "RESOLUTION")));
                     let names: Vec<&str> = RESOLUTIONS.iter().map(|r| r.0).collect();
                     if let Some(i) = segmented(ui, &names, form.res) {
                         form.res = i;
                     }
                 }
                 ui.add_space(8.0);
-                ui.label(RichText::new(t!("KLATKAŻ", "FRAME RATE")).font(FontId::new(11.0, bold())).color(DIM));
+                ui.label(section_label(t!("KLATKAŻ", "FRAME RATE")));
                 let names: Vec<&str> = FPS.iter().map(|r| lbl(r.0)).collect();
                 if let Some(i) = segmented(ui, &names, form.fps) {
                     form.fps = i;
@@ -1396,7 +1392,7 @@ impl App {
                     ui.vertical(|ui| {
                         ui.add_space(30.0);
                         let (fn_, fd) = form.fps();
-                        ui.label(RichText::new(format!("{w} × {h}")).font(FontId::new(20.0, bold())));
+                        ui.label(RichText::new(format!("{w} × {h}")).font(FontId::new(T_LG, bold())));
                         ui.label(muted(tf!(
                             "{} kl./s",
                             "{} fps",
@@ -1454,7 +1450,7 @@ fn render_controls(ui: &mut Ui, ed: &mut Editor, narrow: bool) {
                 if pr.fps > 0.0 { tf!(" · {:.0} kl./s", " · {:.0} fps", pr.fps) } else { String::new() },
                 eta
             ),
-            FontId::new(12.0, medium()),
+            FontId::new(T_SM, medium()),
             Color32::WHITE,
             w - 12.0,
         );
@@ -1502,7 +1498,7 @@ fn render_controls(ui: &mut Ui, ed: &mut Editor, narrow: bool) {
                 if qq.group != group {
                     group = qq.group;
                     ui.add_space(4.0);
-                    ui.label(RichText::new(group.to_uppercase()).font(FontId::new(10.5, bold())).color(FAINT));
+                    ui.label(section_label(group.to_uppercase()));
                 }
                 if ui.selectable_label(ed.p.quality == qq.key, qq.label).on_hover_text(qq.hint).clicked() {
                     ed.p.quality = qq.key.into();
@@ -1564,7 +1560,7 @@ fn shortcuts_modal(ctx: &egui::Context, ed: &mut Editor) {
     let m = egui::Modal::new(egui::Id::new("shortcuts")).show(ctx, |ui| {
         ui.set_width(560.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new(t!("Skróty klawiszowe", "Keyboard shortcuts")).font(FontId::new(18.0, bold())));
+            ui.label(RichText::new(t!("Skróty klawiszowe", "Keyboard shortcuts")).font(FontId::new(T_LG, bold())));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if icon_btn(ui, ic::X, t!("Zamknij (Esc)", "Close (Esc)"), false).clicked() {
                     ed.show_shortcuts = false;

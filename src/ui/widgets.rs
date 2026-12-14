@@ -79,7 +79,7 @@ pub fn button(ui: &mut Ui, icon: &str, text: &str, kind: Kind) -> Response {
 }
 
 pub fn button_ex(ui: &mut Ui, icon: &str, text: &str, kind: Kind, enabled: bool, wide: bool) -> Response {
-    let font = FontId::new(13.5, medium());
+    let font = FontId::new(T_BODY, medium());
     let label = if icon.is_empty() {
         text.to_string()
     } else if text.is_empty() {
@@ -106,10 +106,10 @@ pub fn button_ex(ui: &mut Ui, icon: &str, text: &str, kind: Kind, enabled: bool,
                 } else {
                     ACCENT
                 },
-                Color32::WHITE,
+                ON_ACCENT,
                 Color32::TRANSPARENT,
             ),
-            Kind::Normal => (if h { Color32::from_rgb(0x2C, 0x2C, 0x44) } else { RAISED2 }, TEXT, LINE2),
+            Kind::Normal => (if h { HOVER } else { RAISED2 }, TEXT, LINE2),
             Kind::Ghost => (if h { RAISED2 } else { Color32::TRANSPARENT }, if h { TEXT } else { DIM }, Color32::TRANSPARENT),
             Kind::Danger => (if h { RED } else { RED.gamma_multiply(0.18) }, if h { Color32::WHITE } else { RED }, Color32::TRANSPARENT),
         };
@@ -153,8 +153,8 @@ pub fn prop_row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> 
         ui.data_mut(|d| d.insert_temp(egui::Id::new("ctrl_w"), cw));
         let w = (avail - cw - 8.0).max(30.0);
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 22.0), Sense::hover());
-        let lw = text_fit(ui.painter(), rect.left_center(), Align2::LEFT_CENTER, label, FontId::proportional(12.5), DIM, w - 4.0);
-        let full = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(12.5), DIM).size().x;
+        let lw = text_fit(ui.painter(), rect.left_center(), Align2::LEFT_CENTER, label, FontId::proportional(T_SM), DIM, w - 4.0);
+        let full = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(T_SM), DIM).size().x;
         if full > lw + 1.0 {
             resp.on_hover_text(label);
         }
@@ -201,7 +201,7 @@ pub fn slider(ui: &mut Ui, v: &mut f64, range: std::ops::RangeInclusive<f64>, st
     p.circle_filled(knob, 6.5, Color32::WHITE);
     let vr = egui::Rect::from_min_max(egui::pos2(rect.right() - val_w, rect.top() + 3.0), egui::pos2(rect.right(), rect.bottom() - 3.0));
     p.rect(vr, CornerRadius::same(R_SM), FIELD, Stroke::new(1.0, LINE), StrokeKind::Inside);
-    p.text(vr.center(), Align2::CENTER_CENTER, fmt(*v), FontId::new(12.0, medium()), if hot { TEXT } else { DIM });
+    p.text(vr.center(), Align2::CENTER_CENTER, fmt(*v), FontId::new(T_SM, medium()), if hot { TEXT } else { DIM });
     (changed, resp.drag_stopped() || resp.clicked() || (changed && !resp.dragged()))
 }
 
@@ -216,7 +216,7 @@ pub fn color_button(ui: &mut Ui, id: &str, color: &mut Option<Color32>, allow_no
         Some(c) => format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b()),
         None => t!("Domyślny", "Default").into(),
     };
-    text_fit(p, egui::pos2(sw.right() + 8.0, rect.center().y), Align2::LEFT_CENTER, hex, FontId::new(12.5, mono()), TEXT, rect.right() - sw.right() - 30.0);
+    text_fit(p, egui::pos2(sw.right() + 8.0, rect.center().y), Align2::LEFT_CENTER, hex, FontId::new(T_SM, mono()), TEXT, rect.right() - sw.right() - 30.0);
     match color {
         Some(c) => {
             p.rect_filled(sw, CornerRadius::same(4), *c);
@@ -324,12 +324,12 @@ pub fn section_r<R>(ui: &mut Ui, id: &str, title: &str, badge: Option<String>, r
         egui::pos2(rect.left() + 22.0, rect.center().y),
         Align2::LEFT_CENTER,
         title.to_uppercase(),
-        FontId::new(11.5, bold()),
+        FontId::new(T_XS, bold()),
         if resp.hovered() { TEXT } else { DIM },
         rect.width() - 70.0 - right_pad,
     );
     if let Some(b) = badge {
-        let g = p.layout_no_wrap(b, FontId::new(11.0, medium()), ACCENT_HI);
+        let g = p.layout_no_wrap(b, FontId::new(T_XS, medium()), ACCENT_HI);
         let r = egui::Rect::from_min_size(egui::pos2(rect.right() - g.size().x - 14.0 - right_pad, rect.center().y - 9.0), Vec2::new(g.size().x + 12.0, 18.0));
         p.rect_filled(r, CornerRadius::same(9), ACCENT.gamma_multiply(0.2));
         p.galley(r.center() - g.size() / 2.0, g, ACCENT_HI);
@@ -352,9 +352,9 @@ pub fn panel_head(ui: &mut Ui, title: &str, badge: Option<String>, tools: impl F
     ui.horizontal(|ui| {
         ui.set_min_height(36.0);
         ui.add_space(4.0);
-        ui.add(egui::Label::new(RichText::new(title).font(FontId::new(15.0, bold())).color(TEXT)).truncate());
+        ui.add(egui::Label::new(RichText::new(title).font(FontId::new(T_MD, bold())).color(TEXT)).truncate());
         if let Some(b) = badge {
-            ui.label(RichText::new(b).font(FontId::new(11.5, medium())).color(DIM));
+            ui.label(RichText::new(b).font(FontId::new(T_XS, medium())).color(DIM));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), tools);
     });
@@ -363,7 +363,7 @@ pub fn panel_head(ui: &mut Ui, title: &str, badge: Option<String>, tools: impl F
 /// Choice pills (segmented control). Returns the new index after a click.
 pub fn segmented(ui: &mut Ui, items: &[&str], selected: usize) -> Option<usize> {
     let mut out = None;
-    let font = FontId::new(12.5, medium());
+    let font = FontId::new(T_SM, medium());
     let gal: Vec<_> = items.iter().map(|s| ui.painter().layout_no_wrap(s.to_string(), font.clone(), TEXT)).collect();
     let full = ui.available_width().max(40.0);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(full, CTRL_H + 2.0), Sense::hover());
@@ -385,7 +385,7 @@ pub fn segmented(ui: &mut Ui, items: &[&str], selected: usize) -> Option<usize> 
         } else if resp.hovered() {
             ui.painter().rect_filled(r, CornerRadius::same(R_SM), RAISED2);
         }
-        let col = if i == selected { Color32::WHITE } else { DIM };
+        let col = if i == selected { ON_ACCENT } else { DIM };
         let full_w = need[i] - 16.0;
         text_fit(ui.painter(), r.center(), Align2::CENTER_CENTER, items[i], font.clone(), col, w - 8.0);
         if full_w > w - 8.0 {
@@ -400,14 +400,14 @@ pub fn segmented(ui: &mut Ui, items: &[&str], selected: usize) -> Option<usize> 
 }
 
 pub fn kbd(ui: &mut Ui, text: &str) {
-    let g = ui.painter().layout_no_wrap(text.to_string(), FontId::new(11.5, medium()), TEXT);
+    let g = ui.painter().layout_no_wrap(text.to_string(), FontId::new(T_XS, medium()), TEXT);
     let (r, _) = ui.allocate_exact_size(g.size() + Vec2::new(12.0, 6.0), Sense::hover());
     ui.painter().rect(r, CornerRadius::same(5), RAISED2, Stroke::new(1.0, LINE2), StrokeKind::Inside);
     ui.painter().galley(r.center() - g.size() / 2.0, g, TEXT);
 }
 
 pub fn muted(text: impl Into<String>) -> RichText {
-    RichText::new(text.into()).color(DIM).size(12.5)
+    RichText::new(text.into()).color(DIM).size(T_SM)
 }
 
 /// Drop-down list with the fixed control width and height.

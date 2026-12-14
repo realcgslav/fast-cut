@@ -662,13 +662,13 @@ impl PreviewState {
         if trim_view {
             // preview of the edge being trimmed: the playhead stays, this only shows the frame
             let txt = format!("{}  {} · {}", ic::ARROWS_HORIZONTAL, ed.preview_label, crate::util::timecode(s, ed.fps()));
-            let g = painter.layout_no_wrap(txt, FontId::new(12.5, medium()), Color32::WHITE);
+            let g = painter.layout_no_wrap(txt, FontId::new(T_SM, medium()), Color32::WHITE);
             let r = Rect::from_min_size(fr.left_top() + Vec2::new(10.0, 10.0), g.size() + Vec2::new(20.0, 12.0));
             painter.rect_filled(r, CornerRadius::same(R_SM), AMBER.gamma_multiply(0.85));
             painter.galley(r.min + Vec2::new(10.0, 6.0), g, Color32::BLACK);
         }
         if let Some(m) = msg {
-            let g = painter.layout_no_wrap(m, FontId::new(13.0, medium()), TEXT);
+            let g = painter.layout_no_wrap(m, FontId::new(T_BODY, medium()), TEXT);
             let r = Rect::from_center_size(fr.center(), g.size() + Vec2::new(28.0, 16.0));
             painter.rect_filled(r, CornerRadius::same(R_MD), Color32::from_black_alpha(190));
             painter.galley(r.center() - g.size() / 2.0, g, TEXT);
@@ -930,8 +930,8 @@ impl PreviewState {
             r.center(),
             Align2::CENTER_CENTER,
             if playing { egui_phosphor::fill::PAUSE } else { egui_phosphor::fill::PLAY },
-            FontId::new(18.0, egui::FontFamily::Name("fill".into())),
-            Color32::WHITE,
+            FontId::new(T_LG, egui::FontFamily::Name("fill".into())),
+            ON_ACCENT,
         );
         if pr.on_hover_text(t!("Odtwórz / pauza (spacja)", "Play / pause (Space)")).clicked() {
             ed.toggle_play();
@@ -980,7 +980,7 @@ impl PreviewState {
                 vol = if vol < 0.01 { 1.0 } else { 0.0 };
                 *ed.player.volume.write() = vol;
             }
-            ui.label(egui::RichText::new(crate::util::timecode(dur, fps)).font(FontId::new(13.0, mono())).color(DIM));
+            ui.label(egui::RichText::new(crate::util::timecode(dur, fps)).font(FontId::new(T_BODY, mono())).color(DIM));
         });
     }
 }

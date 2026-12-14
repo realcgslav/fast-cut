@@ -1,34 +1,57 @@
-//! App look: dark, deep navy with the brand violet, TikTok Sans typefaces, Phosphor icons.
+//! App look: dark warm greys with a pastel red accent, TikTok Sans typefaces, Phosphor icons.
 
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, TextStyle, Visuals};
 use std::sync::Arc;
 
-pub const BG: Color32 = Color32::from_rgb(0x0A, 0x0A, 0x12);
-pub const PANEL: Color32 = Color32::from_rgb(0x11, 0x11, 0x1C);
-pub const RAISED: Color32 = Color32::from_rgb(0x18, 0x18, 0x26);
-pub const RAISED2: Color32 = Color32::from_rgb(0x20, 0x20, 0x31);
-pub const LINE: Color32 = Color32::from_rgb(0x26, 0x26, 0x3A);
-pub const LINE2: Color32 = Color32::from_rgb(0x33, 0x33, 0x4C);
-pub const TEXT: Color32 = Color32::from_rgb(0xEC, 0xEC, 0xF4);
-pub const DIM: Color32 = Color32::from_rgb(0x8E, 0x8E, 0xA8);
-pub const FAINT: Color32 = Color32::from_rgb(0x5C, 0x5C, 0x76);
-pub const ACCENT: Color32 = Color32::from_rgb(0x7C, 0x4D, 0xFF);
-pub const ACCENT_HI: Color32 = Color32::from_rgb(0x9C, 0x7B, 0xFF);
-pub const BRAND: Color32 = Color32::from_rgb(0x4F, 0x00, 0xFF);
-pub const RED: Color32 = Color32::from_rgb(0xFF, 0x1F, 0x4F);
-pub const GREEN: Color32 = Color32::from_rgb(0x2E, 0xE5, 0x9D);
-pub const AMBER: Color32 = Color32::from_rgb(0xFF, 0xB0, 0x2E);
-pub const CAP_LANE: Color32 = Color32::from_rgb(0x3A, 0x2A, 0x7A);
-pub const OVL_LANE: Color32 = Color32::from_rgb(0x1F, 0x5A, 0x7A);
-pub const VID_LANE: Color32 = Color32::from_rgb(0x2B, 0x2B, 0x55);
-pub const AUD_LANE: Color32 = Color32::from_rgb(0x15, 0x4A, 0x3C);
+// surfaces: warm greys, darkest to lightest
+pub const BG: Color32 = Color32::from_rgb(0x11, 0x10, 0x10);
+pub const PANEL: Color32 = Color32::from_rgb(0x17, 0x16, 0x15);
+pub const RAISED: Color32 = Color32::from_rgb(0x1F, 0x1E, 0x1C);
+pub const RAISED2: Color32 = Color32::from_rgb(0x27, 0x25, 0x23);
+/// hover fill of controls
+pub const HOVER: Color32 = Color32::from_rgb(0x30, 0x2D, 0x2A);
+pub const LINE: Color32 = Color32::from_rgb(0x2D, 0x2B, 0x29);
+pub const LINE2: Color32 = Color32::from_rgb(0x3A, 0x37, 0x34);
+pub const FIELD: Color32 = Color32::from_rgb(0x0F, 0x0E, 0x0D);
+// text (contrast on PANEL: 15:1, 6.5:1, 3.2:1 — FAINT only for non-essential hints)
+pub const TEXT: Color32 = Color32::from_rgb(0xED, 0xEA, 0xE6);
+pub const DIM: Color32 = Color32::from_rgb(0x9F, 0x9A, 0x94);
+pub const FAINT: Color32 = Color32::from_rgb(0x6B, 0x66, 0x61);
+// pastel red accent
+pub const ACCENT: Color32 = Color32::from_rgb(0xE8, 0x68, 0x6B);
+pub const ACCENT_HI: Color32 = Color32::from_rgb(0xF4, 0x8E, 0x90);
+/// deeper accent: pressed buttons, the app mark
+pub const BRAND: Color32 = Color32::from_rgb(0xD9, 0x55, 0x59);
+/// text on accent fills (white on the pastel red is too weak)
+pub const ON_ACCENT: Color32 = Color32::from_rgb(0x1E, 0x10, 0x10);
+// semantic colours; danger is a deeper, more saturated red than the accent
+pub const RED: Color32 = Color32::from_rgb(0xE5, 0x48, 0x4D);
+pub const GREEN: Color32 = Color32::from_rgb(0x4C, 0xC3, 0x8A);
+pub const AMBER: Color32 = Color32::from_rgb(0xEF, 0xB0, 0x4A);
+// timeline lanes: muted and distinct
+pub const CAP_LANE: Color32 = Color32::from_rgb(0x6A, 0x3A, 0x3B);
+pub const OVL_LANE: Color32 = Color32::from_rgb(0x2C, 0x4E, 0x58);
+pub const VID_LANE: Color32 = Color32::from_rgb(0x3B, 0x37, 0x33);
+pub const AUD_LANE: Color32 = Color32::from_rgb(0x2A, 0x47, 0x3B);
+
+// type scale (points); icons keep their own sizes
+pub const T_XS: f32 = 11.5;
+pub const T_SM: f32 = 12.5;
+pub const T_BODY: f32 = 13.5;
+pub const T_MD: f32 = 15.0;
+pub const T_LG: f32 = 18.0;
+pub const T_HERO: f32 = 30.0;
+
+/// Small caps-style section label above a group of settings.
+pub fn section_label(text: impl Into<String>) -> egui::RichText {
+    egui::RichText::new(text.into()).font(FontId::new(T_XS, bold())).color(DIM).extra_letter_spacing(0.6)
+}
 
 pub const R_SM: u8 = 7;
 /// height of all controls (buttons, lists, fields, sliders)
 pub const CTRL_H: f32 = 30.0;
 /// width of controls in inspector rows
 pub const CTRL_W: f32 = 176.0;
-pub const FIELD: Color32 = Color32::from_rgb(0x0D, 0x0D, 0x17);
 pub const R_MD: u8 = 10;
 pub const R_LG: u8 = 14;
 
@@ -81,7 +104,7 @@ pub fn install(ctx: &egui::Context) {
     v.window_stroke = Stroke::new(1.0, LINE2);
     v.window_corner_radius = CornerRadius::same(R_LG);
     v.menu_corner_radius = CornerRadius::same(R_MD);
-    v.selection.bg_fill = ACCENT.gamma_multiply(0.55);
+    v.selection.bg_fill = ACCENT.gamma_multiply(0.45);
     v.selection.stroke = Stroke::new(1.0, ACCENT_HI);
     v.hyperlink_color = ACCENT_HI;
     v.override_text_color = None;
@@ -95,15 +118,15 @@ pub fn install(ctx: &egui::Context) {
     v.widgets.inactive.bg_stroke = Stroke::new(1.0, LINE);
     v.widgets.inactive.fg_stroke = Stroke::new(1.0, TEXT);
     v.widgets.inactive.corner_radius = CornerRadius::same(R_SM);
-    v.widgets.hovered.bg_fill = Color32::from_rgb(0x2A, 0x2A, 0x40);
-    v.widgets.hovered.weak_bg_fill = Color32::from_rgb(0x24, 0x24, 0x38);
+    v.widgets.hovered.bg_fill = HOVER;
+    v.widgets.hovered.weak_bg_fill = Color32::from_rgb(0x2B, 0x28, 0x26);
     v.widgets.hovered.bg_stroke = Stroke::new(1.0, LINE2);
     // panel dividers take their hover and drag colour from fg_stroke: accent instead of white
     v.widgets.hovered.fg_stroke = Stroke::new(1.5, ACCENT_HI);
     v.widgets.hovered.corner_radius = CornerRadius::same(R_SM);
     v.widgets.hovered.expansion = 0.0;
     v.widgets.active.bg_fill = ACCENT;
-    v.widgets.active.weak_bg_fill = Color32::from_rgb(0x30, 0x30, 0x4A);
+    v.widgets.active.weak_bg_fill = Color32::from_rgb(0x36, 0x32, 0x2F);
     v.widgets.active.bg_stroke = Stroke::new(1.0, ACCENT_HI);
     v.widgets.active.fg_stroke = Stroke::new(2.0, ACCENT);
     v.widgets.active.corner_radius = CornerRadius::same(R_SM);
@@ -124,10 +147,10 @@ pub fn install(ctx: &egui::Context) {
 
     ctx.all_styles_mut(|s| {
         s.text_styles = [
-            (TextStyle::Small, FontId::new(11.5, FontFamily::Proportional)),
-            (TextStyle::Body, FontId::new(13.5, FontFamily::Proportional)),
-            (TextStyle::Button, FontId::new(13.5, medium())),
-            (TextStyle::Heading, FontId::new(22.0, bold())),
+            (TextStyle::Small, FontId::new(T_XS, FontFamily::Proportional)),
+            (TextStyle::Body, FontId::new(T_BODY, FontFamily::Proportional)),
+            (TextStyle::Button, FontId::new(T_BODY, medium())),
+            (TextStyle::Heading, FontId::new(T_LG, bold())),
             (TextStyle::Monospace, FontId::new(13.0, FontFamily::Monospace)),
         ]
         .into();
@@ -153,20 +176,20 @@ pub fn rgb(c: Color32) -> crate::core::style::Rgb {
     crate::core::style::Rgb(c.r(), c.g(), c.b())
 }
 
-/// Quick palette for the colour picker (brand + classic caption colours).
+/// Quick palette for the colour picker (accent + classic caption colours).
 pub const SWATCHES: [Color32; 14] = [
     Color32::from_rgb(0xFF, 0xFF, 0xFF),
     Color32::from_rgb(0x00, 0x00, 0x00),
-    Color32::from_rgb(0x4F, 0x00, 0xFF),
-    Color32::from_rgb(0x9C, 0x7B, 0xFF),
-    Color32::from_rgb(0xDC, 0xCF, 0xFF),
-    Color32::from_rgb(0xFF, 0x1F, 0x4F),
+    Color32::from_rgb(0xE8, 0x68, 0x6B),
+    Color32::from_rgb(0xD9, 0x3A, 0x3F),
+    Color32::from_rgb(0xFF, 0xB4, 0xA8),
+    Color32::from_rgb(0xFF, 0xE1, 0xC8),
     Color32::from_rgb(0xFF, 0xD6, 0x00),
     Color32::from_rgb(0xFF, 0x8A, 0x00),
     Color32::from_rgb(0x2E, 0xE5, 0x9D),
     Color32::from_rgb(0x00, 0xC2, 0xFF),
-    Color32::from_rgb(0x18, 0x1A, 0x35),
-    Color32::from_rgb(0xFF, 0x6B, 0xD6),
+    Color32::from_rgb(0x1E, 0x1C, 0x1A),
+    Color32::from_rgb(0xFF, 0x7F, 0x50),
     Color32::from_rgb(0xB8, 0xFF, 0x3C),
-    Color32::from_rgb(0x88, 0x88, 0x99),
+    Color32::from_rgb(0x88, 0x86, 0x84),
 ];

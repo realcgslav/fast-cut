@@ -13,14 +13,15 @@ mod ui;
 mod util;
 
 fn icon() -> egui::IconData {
-    // app mark (see ui::app::app_mark): violet tile, white play triangle with a diagonal cut
+    // app mark (see ui::app::app_mark): red tile, white play triangle with a diagonal cut
     use tiny_skia::{Color, FillRule, LineCap, PathBuilder, Stroke, Transform};
     let size = 128u32;
     let k = size as f32;
-    let violet = Color::from_rgba8(0x4F, 0x00, 0xFF, 255);
+    // ui::theme::BRAND
+    let tile = Color::from_rgba8(0xD9, 0x55, 0x59, 255);
     let mut pm = tiny_skia::Pixmap::new(size, size).unwrap();
     if let Some(p) = gfx::paint::round_rect(0.0, 0.0, k, k, 28.0, 28.0) {
-        pm.fill_path(&p, &gfx::paint::paint(violet), FillRule::Winding, Transform::identity(), None);
+        pm.fill_path(&p, &gfx::paint::paint(tile), FillRule::Winding, Transform::identity(), None);
     }
     let [a, b, c] = gfx::paint::MARK_PLAY;
     let mut pb = PathBuilder::new();
@@ -37,7 +38,7 @@ fn icon() -> egui::IconData {
     pb.line_to(b.0 * k, b.1 * k);
     if let Some(p) = pb.finish() {
         let st = Stroke { width: gfx::paint::MARK_CUT_W * k, line_cap: LineCap::Butt, ..Default::default() };
-        pm.stroke_path(&p, &gfx::paint::paint(violet), &st, Transform::identity(), None);
+        pm.stroke_path(&p, &gfx::paint::paint(tile), &st, Transform::identity(), None);
     }
     let mut rgba = pm.take();
     for px in rgba.chunks_exact_mut(4) {

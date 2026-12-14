@@ -44,9 +44,11 @@ impl<'de> Deserialize<'de> for Rgb {
     }
 }
 
-pub const ACCENT_VIOLET: Rgb = Rgb(0x4F, 0x00, 0xFF);
-pub const ACCENT_RED: Rgb = Rgb(0xFF, 0x1F, 0x4F);
-pub const ACCENT_LILAC: Rgb = Rgb(0x9C, 0x7B, 0xFF);
+/// Default caption colours: box behind the spoken word, highlight, soft highlight, karaoke fill.
+pub const CAPTION_BOX: Rgb = Rgb(0xE0, 0x4F, 0x55);
+pub const CAPTION_RED: Rgb = Rgb(0xFF, 0x5A, 0x5F);
+pub const CAPTION_PEACH: Rgb = Rgb(0xFF, 0xB4, 0xA8);
+pub const CAPTION_CREAM: Rgb = Rgb(0xFF, 0xE1, 0xC8);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -97,13 +99,13 @@ impl Preset {
     pub fn apply_defaults(self, s: &mut Style) {
         match self {
             Preset::Pop => {
-                s.highlight = ACCENT_RED;
+                s.highlight = CAPTION_RED;
                 s.stroke_width = 0.16;
                 s.shadow = 0.55;
                 s.uppercase = true;
             }
             Preset::Box => {
-                s.box_color = ACCENT_VIOLET;
+                s.box_color = CAPTION_BOX;
                 s.color = Rgb::WHITE;
                 s.highlight = Rgb::WHITE;
                 s.stroke_width = 0.1;
@@ -111,19 +113,19 @@ impl Preset {
                 s.uppercase = true;
             }
             Preset::Wordpop => {
-                s.highlight = ACCENT_LILAC;
+                s.highlight = CAPTION_PEACH;
                 s.stroke_width = 0.16;
                 s.shadow = 0.55;
                 s.uppercase = true;
             }
             Preset::Karaoke => {
-                s.highlight = Rgb(0xDC, 0xCF, 0xFF);
+                s.highlight = CAPTION_CREAM;
                 s.stroke_width = 0.15;
                 s.shadow = 0.5;
                 s.uppercase = true;
             }
             Preset::Bounce => {
-                s.highlight = ACCENT_RED;
+                s.highlight = CAPTION_RED;
                 s.stroke_width = 0.16;
                 s.shadow = 0.55;
                 s.uppercase = true;
@@ -152,7 +154,7 @@ pub struct Emph {
 
 impl Default for Emph {
     fn default() -> Self {
-        Emph { color: ACCENT_RED, highlight: ACCENT_RED, scale: 1.35, font: String::new() }
+        Emph { color: CAPTION_RED, highlight: CAPTION_RED, scale: 1.35, font: String::new() }
     }
 }
 
@@ -221,7 +223,7 @@ impl Default for Style {
             stroke: Rgb::BLACK,
             stroke_width: 0.1,
             shadow: 0.4,
-            box_color: ACCENT_VIOLET,
+            box_color: CAPTION_BOX,
             marka: true,
             logo: false,
             logo_pos: LogoPos::Pg,
