@@ -597,7 +597,8 @@ impl App {
         egui::Grid::new("recent").spacing(Vec2::splat(14.0)).show(ui, |ui| {
             for (i, p) in self.projects.iter().enumerate() {
                 let (r, resp) = ui.allocate_exact_size(Vec2::new(w, 112.0), Sense::click());
-                let hov = resp.hovered();
+                // pointer anywhere over the card, also over its trash icon (which then is the hovered widget)
+                let hov = resp.contains_pointer();
                 let pa = ui.painter();
                 pa.rect(
                     r,
@@ -645,8 +646,11 @@ impl App {
                 if hov {
                     let dr = egui::Rect::from_min_size(egui::pos2(r.right() - 36.0, r.top() + 8.0), Vec2::splat(28.0));
                     let dresp = ui.interact(dr, ui.id().with(("del", i)), Sense::click());
+                    if dresp.hovered() {
+                        pa.rect_filled(dr, CornerRadius::same(R_SM), RED.gamma_multiply(0.18));
+                    }
                     pa.text(dr.center(), Align2::CENTER_CENTER, ic::TRASH, FontId::proportional(15.0), if dresp.hovered() { RED } else { DIM });
-                    if dresp.clicked() {
+                    if dresp.on_hover_text(t!("Usuń projekt", "Delete project")).clicked() {
                         delete = Some(p.id.clone());
                     }
                 }

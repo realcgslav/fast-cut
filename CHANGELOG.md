@@ -14,7 +14,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   tooltip names the unsure words); the trash icon has its own place next to them. The `+` for a new caption
   sits in the middle of the row edge.
 
+- The Box caption template and rounded overlays no longer use the old brand's tab corner (only one corner
+  rounded); they have all corners rounded, the same in the preview and the export.
+
+### Added
+- VA-API hardware encoding on Linux (Intel, AMD): H.264, HEVC and AV1 export presets, shown when the
+  encoder works on the machine. Quality levels matched to the CPU export by SSIM.
+
 ### Fixed
+- The trash icon on recent project cards did not react (the card stopped counting as hovered once the
+  pointer was over the icon).
 - Captions list rows drifted while scrolling (the list counted a different row pitch than it drew), which
   could push the selected caption out of view.
 

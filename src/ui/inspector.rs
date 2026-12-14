@@ -547,14 +547,6 @@ fn style_sections(ui: &mut Ui, ed: &mut Editor) {
         color_prop(ui, ed, t!("Mówione słowo", "Spoken word"), "c-hl", |s| s.highlight, |s, c| s.highlight = c);
         if ed.p.style.preset == Preset::Box {
             color_prop(ui, ed, t!("Ramka", "Box"), "c-box", |s| s.box_color, |s, c| s.box_color = c);
-            prop_row(ui, t!("Ramka marki", "Tab corner"), |ui| {
-                if switch(ui, &mut ed.p.style.marka)
-                    .on_hover_text(t!("Bez przechyłu, zaokrąglony tylko lewy górny róg", "No slant, only the top-left corner rounded"))
-                    .changed()
-                {
-                    ed.style_changed(false);
-                }
-            });
         }
         color_prop(ui, ed, t!("Obrys", "Outline"), "c-stroke", |s| s.stroke, |s, c| s.stroke = c);
         prop_row(ui, t!("Grubość obrysu", "Outline width"), |ui| {
@@ -572,8 +564,7 @@ fn style_sections(ui: &mut Ui, ed: &mut Editor) {
     if r {
         let d = Style::default();
         let st = &mut ed.p.style;
-        (st.color, st.highlight, st.stroke, st.stroke_width, st.shadow, st.box_color, st.marka) =
-            (d.color, d.highlight, d.stroke, d.stroke_width, d.shadow, d.box_color, d.marka);
+        (st.color, st.highlight, st.stroke, st.stroke_width, st.shadow, st.box_color) = (d.color, d.highlight, d.stroke, d.stroke_width, d.shadow, d.box_color);
         let preset = st.preset;
         let (font, size, upper) = (st.font.clone(), st.size, st.uppercase);
         preset.apply_defaults(st);

@@ -1,7 +1,7 @@
 //! Caption renderer: the same code draws the preview and the export frames (tiny-skia), so the video looks like the preview.
 
 use super::fonts::FONTS;
-use super::paint::{Shape, brand_rect, color, draw_shadow, paint, round_rect};
+use super::paint::{Shape, color, draw_shadow, paint, round_rect};
 use crate::core::captions::{Caption, caption_at, is_sticky, is_unit};
 use crate::core::style::{Preset, Rgb, Style};
 use std::collections::HashMap;
@@ -262,13 +262,12 @@ fn draw_caption(cv: &mut Canvas, l: &CapLayout, cap: &Caption, t: f64, st: &Styl
             let box_scale = 1.0 + 0.06 * q;
             let k = (bs * bsc * box_scale) as f32;
             let mut ts = cv.base.pre_translate((cx + bx * bs) as f32, (cy + by * bs) as f32).pre_scale(k, k);
-            if !st.marka {
-                ts = ts.pre_concat(Transform::from_rotate((-0.025f64).to_degrees() as f32));
-            }
+            // the box leans slightly, all corners rounded
+            ts = ts.pre_concat(Transform::from_rotate((-0.025f64).to_degrees() as f32));
             let h = l.px + pad_y * 2.0;
-            let rad = l.px * if st.marka { 0.5 } else { 0.24 };
+            let rad = l.px * 0.24;
             let (x, y, w) = ((-bw / 2.0 - pad_x) as f32, (-h / 2.0 - l.px * 0.02) as f32, (bw + pad_x * 2.0) as f32);
-            let path = if st.marka { brand_rect(x, y, w, h as f32, rad as f32) } else { round_rect(x, y, w, h as f32, rad as f32, rad as f32) };
+            let path = round_rect(x, y, w, h as f32, rad as f32, rad as f32);
             if let Some(path) = path {
                 if st.shadow > 0.0 {
                     let dev = cv.scale;

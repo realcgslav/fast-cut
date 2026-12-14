@@ -241,55 +241,73 @@ pub const TONEMAP: &str = "zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt7
 
 /// Hardware encoders that actually work on this machine (short test encode).
 static HW: OnceLock<Vec<String>> = OnceLock::new();
+/// VA-API render node the VA-API encoders were tested on (Linux).
+static VAAPI_DEVICE: OnceLock<Option<String>> = OnceLock::new();
 
 /// Hardware encoders, if detection has finished (no waiting; for the UI).
 pub fn hw_encoders_ready() -> Option<&'static Vec<String>> {
     HW.get()
 }
 
+/// VA-API device for the `*_vaapi` encoders (`-vaapi_device`), once detection has run.
+pub fn vaapi_device() -> Option<&'static str> {
+    VAAPI_DEVICE.get().and_then(|d| d.as_deref())
+}
+
+/// Encodes two black frames with `enc`; VA-API encoders get `dev` and their frames uploaded to it.
+fn encodes(ffmpeg: &Path, enc: &str, dev: Option<&str>) -> bool {
+    let mut c = command(ffmpeg);
+    c.args(["-hide_banner", "-v", "error"]);
+    if let Some(d) = dev {
+        c.args(["-vaapi_device", d]);
+    }
+    c.args(["-f", "lavfi", "-i", "color=c=black:s=256x256:d=0.1", "-frames:v", "2"]);
+    if dev.is_some() {
+        c.args(["-vf", "format=nv12,hwupload"]);
+    }
+    c.args(["-c:v", enc, "-f", "null", "-"]);
+    c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+}
+
 pub fn hw_encoders() -> &'static Vec<String> {
     HW.get_or_init(|| {
-        let Ok(t) = require() else { return vec![] };
+        let Ok(t) = require() else {
+            let _ = VAAPI_DEVICE.set(None);
+            return vec![];
+        };
         let list = command(&t.ffmpeg)
             .args(["-hide_banner", "-encoders"])
             .stdin(Stdio::null())
             .output()
             .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
             .unwrap_or_default();
-        let wanted = ["h264_nvenc", "hevc_nvenc", "av1_nvenc", "h264_qsv", "hevc_qsv", "av1_qsv", "h264_amf", "hevc_amf", "av1_amf"];
-        let present: Vec<&str> = wanted.into_iter().filter(|e| list.contains(e)).collect();
-        std::thread::scope(|s| {
-            let hs: Vec<_> = present
-                .iter()
-                .map(|e| {
-                    s.spawn(move || {
-                        let ok = command(&t.ffmpeg)
-                            .args([
-                                "-hide_banner",
-                                "-v",
-                                "error",
-                                "-f",
-                                "lavfi",
-                                "-i",
-                                "color=c=black:s=256x256:d=0.1",
-                                "-frames:v",
-                                "2",
-                                "-c:v",
-                                e,
-                                "-f",
-                                "null",
-                                "-",
-                            ])
-                            .stdin(Stdio::null())
-                            .stdout(Stdio::null())
-                            .stderr(Stdio::null())
-                            .status()
-                            .is_ok_and(|s| s.success());
-                        ok.then(|| e.to_string())
-                    })
-                })
-                .collect();
-            hs.into_iter().filter_map(|h| h.join().ok().flatten()).collect()
-        })
+        let has = |e: &&str| list.contains(*e);
+        let direct: Vec<&str> =
+            ["h264_nvenc", "hevc_nvenc", "av1_nvenc", "h264_qsv", "hevc_qsv", "av1_qsv", "h264_amf", "hevc_amf", "av1_amf"].into_iter().filter(has).collect();
+        // VA-API (Intel and AMD on Linux) needs a render node: the first one where any VA-API encoder works
+        let vaapi: Vec<&str> = if cfg!(windows) { vec![] } else { ["h264_vaapi", "hevc_vaapi", "av1_vaapi"].into_iter().filter(has).collect() };
+        let mut nodes: Vec<String> = std::fs::read_dir("/dev/dri")
+            .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path().to_string_lossy().to_string()).filter(|p| p.contains("renderD")).collect())
+            .unwrap_or_default();
+        nodes.sort();
+        let ff = t.ffmpeg.as_path();
+        let (mut found, mut dev) = std::thread::scope(|s| {
+            let direct_h: Vec<_> = direct.iter().map(|e| s.spawn(move || encodes(ff, e, None).then(|| e.to_string()))).collect();
+            let vaapi_h = s.spawn(|| {
+                for n in &nodes {
+                    let ok: Vec<String> = vaapi.iter().filter(|e| encodes(ff, e, Some(n))).map(|e| e.to_string()).collect();
+                    if !ok.is_empty() {
+                        return (ok, Some(n.clone()));
+                    }
+                }
+                (vec![], None)
+            });
+            let found: Vec<String> = direct_h.into_iter().filter_map(|h| h.join().ok().flatten()).collect();
+            let (va, dev) = vaapi_h.join().unwrap_or_default();
+            ((found, va), dev)
+        });
+        found.0.append(&mut found.1);
+        let _ = VAAPI_DEVICE.set(dev.take());
+        found.0
     })
 }

@@ -195,8 +195,6 @@ pub struct Style {
     pub stroke_width: f64,
     pub shadow: f64,
     pub box_color: Rgb,
-    /// box without slant, only the top-left corner rounded (tab corner)
-    pub marka: bool,
     pub logo: bool,
     pub logo_pos: LogoPos,
     pub outro: bool,
@@ -224,7 +222,6 @@ impl Default for Style {
             stroke_width: 0.1,
             shadow: 0.4,
             box_color: CAPTION_BOX,
-            marka: true,
             logo: false,
             logo_pos: LogoPos::Pg,
             outro: false,

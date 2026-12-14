@@ -30,11 +30,6 @@ pub fn round_rect(x: f32, y: f32, w: f32, h: f32, r: f32, r2: f32) -> Option<Pat
     pb.finish()
 }
 
-/// Rectangle with only the top-left corner rounded (tab corner).
-pub fn brand_rect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
-    round_rect(x, y, w, h, r, 0.0)
-}
-
 /// Alpha channel blur: three box-blur passes ≈ Gaussian with deviation `sigma`.
 pub fn blur_alpha(data: &mut [u8], w: usize, h: usize, sigma: f32) {
     if sigma < 0.5 || w == 0 || h == 0 {

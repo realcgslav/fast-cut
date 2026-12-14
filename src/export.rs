@@ -7,7 +7,7 @@ use crate::core::look::{BoxGeo, Fill, Fit, Look, Tf, box_geo, even, exprs};
 use crate::core::project::{MediaMeta, Project, split_at_bounds};
 use crate::core::style::{Style, logo_rect};
 use crate::gfx::captions::{Canvas, all_layouts, captions_bounds, frame_key, render_frame_pre};
-use crate::gfx::paint::{Shape, brand_rect, draw_shadow, paint};
+use crate::gfx::paint::{Shape, draw_shadow, paint, round_rect};
 use crate::media::ffmpeg::{self, TONEMAP};
 use anyhow::{Context, Result, anyhow, bail};
 use parking_lot::Mutex;
@@ -157,6 +157,39 @@ macro_rules! qualities {
             ),
             q(
                 $l,
+                "vaapiH264",
+                ["Błyskawiczne (GPU)", "Fast (GPU)"],
+                ["VA-API · H.264", "VA-API · H.264"],
+                [
+                    "Koder sprzętowy karty graficznej (Intel, AMD) przez VA-API: kilka razy szybciej niż procesor, jakość do publikacji.",
+                    "GPU hardware encoder (Intel, AMD) through VA-API: several times faster than the CPU, publishing quality.",
+                ],
+                Some(1920),
+                None,
+                Some("h264_vaapi"),
+            ),
+            q(
+                $l,
+                "vaapiHevc",
+                ["Błyskawiczne (GPU)", "Fast (GPU)"],
+                ["VA-API · HEVC", "VA-API · HEVC"],
+                ["HEVC na karcie graficznej: mniejszy plik, bardzo szybko.", "HEVC on the GPU: smaller file, very fast."],
+                Some(1920),
+                None,
+                Some("hevc_vaapi"),
+            ),
+            q(
+                $l,
+                "vaapiAv1",
+                ["Błyskawiczne (GPU)", "Fast (GPU)"],
+                ["VA-API · AV1", "VA-API · AV1"],
+                ["AV1 na karcie graficznej: najmniejszy plik przy tej samej jakości.", "AV1 on the GPU: the smallest file at the same quality."],
+                Some(1920),
+                None,
+                Some("av1_vaapi"),
+            ),
+            q(
+                $l,
                 "discord20",
                 ["Discord", "Discord"],
                 ["Discord bez Nitro · do 20 MB", "Discord without Nitro · up to 20 MB"],
@@ -281,6 +314,10 @@ fn video_args(key: &str, fps: f64) -> Vec<String> {
             vec!["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "hq", "-rc", "vbr", "-cq", "19", "-b:v", "0", "-profile:v", "high", "-pix_fmt", "yuv420p"]
         }
         "nvencHevc" => vec!["-c:v", "hevc_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "21", "-b:v", "0", "-tag:v", "hvc1", "-pix_fmt", "yuv420p"],
+        // quality levels picked by SSIM against x264 CRF 18 (Intel iHD); AV1 takes its CQP level from global_quality
+        "vaapiH264" => vec!["-c:v", "h264_vaapi", "-rc_mode", "ICQ", "-global_quality", "21", "-profile:v", "high"],
+        "vaapiHevc" => vec!["-c:v", "hevc_vaapi", "-rc_mode", "ICQ", "-global_quality", "24", "-tag:v", "hvc1"],
+        "vaapiAv1" => vec!["-c:v", "av1_vaapi", "-rc_mode", "CQP", "-global_quality", "90"],
         "amfH264" => vec!["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", "18", "-qp_p", "20", "-pix_fmt", "yuv420p"],
         "visually" => vec!["-c:v", "libx264", "-preset", "veryfast", "-crf", "10", "-pix_fmt", "yuv420p", "-profile:v", "high"],
         "lossless" => vec!["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p"],
@@ -312,7 +349,7 @@ fn video_args(key: &str, fps: f64) -> Vec<String> {
     };
     let mut v: Vec<String> = v.into_iter().map(String::from).collect();
     match key {
-        "publish" | "qsvH264" | "qsvHevc" | "nvencH264" | "nvencHevc" | "amfH264" => v.extend(["-g".into(), gop(fps)]),
+        "publish" | "qsvH264" | "qsvHevc" | "nvencH264" | "nvencHevc" | "amfH264" | "vaapiH264" | "vaapiHevc" | "vaapiAv1" => v.extend(["-g".into(), gop(fps)]),
         "publishHevc" => v.extend(["-x265-params".into(), format!("log-level=error:keyint={0}:min-keyint={0}:bframes=2", gop(fps))]),
         _ => {}
     }
@@ -478,7 +515,7 @@ fn canvas_for(b: &BoxGeo, draw: impl FnOnce(&mut Pixmap, Transform)) -> Pixmap {
 }
 
 fn shadow_of(pm: &mut Pixmap, b: &BoxGeo, ts: Transform) {
-    if let (Some(s), Some(p)) = (b.shadow, brand_rect(-(b.w as f32) / 2.0, -(b.h as f32) / 2.0, b.w as f32, b.h as f32, b.corner as f32)) {
+    if let (Some(s), Some(p)) = (b.shadow, round_rect(-(b.w as f32) / 2.0, -(b.h as f32) / 2.0, b.w as f32, b.h as f32, b.corner as f32, b.corner as f32)) {
         let a = b.r.to_radians();
         draw_shadow(pm, &Shape::Fill(&p), ts, s.blur as f32, (-a.sin() * s.dy) as f32, (a.cos() * s.dy) as f32, s.alpha as f32);
     }
@@ -515,7 +552,7 @@ fn prepare_overlay(i: usize, look: &Look, b: &BoxGeo, meta: &MediaMeta, src: &Pa
             let (bw, bh) = (b.w as u32, b.h as u32);
             let mut card = Pixmap::new(bw, bh).unwrap();
             let mut mask = Mask::new(bw, bh).unwrap();
-            if let Some(p) = brand_rect(0.0, 0.0, bw as f32, bh as f32, b.corner as f32) {
+            if let Some(p) = round_rect(0.0, 0.0, bw as f32, bh as f32, b.corner as f32, b.corner as f32) {
                 mask.fill_path(&p, FillRule::Winding, true, Transform::identity());
             }
             let (iw, ih) = (img.width() as f32, img.height() as f32);
@@ -541,7 +578,7 @@ fn prepare_overlay(i: usize, look: &Look, b: &BoxGeo, meta: &MediaMeta, src: &Pa
         let (bw, bh) = (b.w as u32, b.h as u32);
         let mut m = Pixmap::new(bw, bh).unwrap();
         m.fill(Color::BLACK);
-        if let Some(p) = brand_rect(0.0, 0.0, bw as f32, bh as f32, b.corner as f32) {
+        if let Some(p) = round_rect(0.0, 0.0, bw as f32, bh as f32, b.corner as f32, b.corner as f32) {
             m.fill_path(&p, &paint(Color::WHITE), FillRule::Winding, Transform::identity(), None);
         }
         let name = format!("{i}-maska.png");
@@ -551,7 +588,7 @@ fn prepare_overlay(i: usize, look: &Look, b: &BoxGeo, meta: &MediaMeta, src: &Pa
     if b.shadow.is_some() {
         let sh = canvas_for(b, |pm, ts| {
             shadow_of(pm, b, ts);
-            if let Some(p) = brand_rect(-(b.w as f32) / 2.0, -(b.h as f32) / 2.0, b.w as f32, b.h as f32, b.corner as f32) {
+            if let Some(p) = round_rect(-(b.w as f32) / 2.0, -(b.h as f32) / 2.0, b.w as f32, b.h as f32, b.corner as f32, b.corner as f32) {
                 let mut pt = paint(Color::BLACK);
                 pt.blend_mode = BlendMode::DestinationOut;
                 pm.fill_path(&p, &pt, FillRule::Winding, ts, None);
@@ -1123,7 +1160,18 @@ fn run_pass(
             parts.push("[vk][ov]concat=n=2:v=1:a=0[v]".into());
         }
     }
-    args.extend(["-filter_complex".into(), parts.join(";"), "-map".into(), "[v]".into()]);
+    // VA-API encoders take frames on the GPU: upload the finished picture there
+    let vaapi = out_args.iter().any(|a| a.ends_with("_vaapi"));
+    let v_map = if vaapi {
+        ffmpeg::hw_encoders(); // detection finds the device (cached after the first run)
+        let dev = ffmpeg::vaapi_device().ok_or_else(|| anyhow::anyhow!(t!("Nie znaleziono urządzenia VA-API.", "No VA-API device found.")))?;
+        args.splice(0..0, ["-vaapi_device".to_string(), dev.to_string()]);
+        parts.push("[v]format=nv12,hwupload[vhw]".into());
+        "[vhw]"
+    } else {
+        "[v]"
+    };
+    args.extend(["-filter_complex".into(), parts.join(";"), "-map".into(), v_map.into()]);
     if with_audio {
         args.extend(["-map".into(), "[a]".into()]);
     }

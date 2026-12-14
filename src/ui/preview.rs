@@ -89,7 +89,7 @@ fn quad(tex: egui::TextureId, center: Pos2, size: Vec2, rot_deg: f64, uv: Rect, 
     m
 }
 
-/// Tab-corner box shape (only the top-left corner rounded) as a textured triangle fan.
+/// Box with all corners rounded, as a textured triangle fan (same shape as the export).
 fn rounded_mesh(tex: egui::TextureId, center: Pos2, size: Vec2, rot_deg: f64, corner: f32, uv: Rect, tint: Color32) -> Mesh {
     if corner < 1.0 {
         return quad(tex, center, size, rot_deg, uv, tint);
@@ -99,12 +99,14 @@ fn rounded_mesh(tex: egui::TextureId, center: Pos2, size: Vec2, rot_deg: f64, co
     let h = size / 2.0;
     let r = corner.min(h.x).min(h.y);
     let mut outline: Vec<(f32, f32)> = vec![];
-    // top-left arc
-    for k in 0..=10 {
-        let a = std::f32::consts::PI + std::f32::consts::FRAC_PI_2 * k as f32 / 10.0;
-        outline.push((-h.x + r + r * a.cos(), -h.y + r + r * a.sin()));
+    // four arcs, clockwise from the top-left corner (screen y points down)
+    let centres = [(-h.x + r, -h.y + r), (h.x - r, -h.y + r), (h.x - r, h.y - r), (-h.x + r, h.y - r)];
+    for (q, (ox, oy)) in centres.iter().enumerate() {
+        for k in 0..=8 {
+            let a = std::f32::consts::PI + std::f32::consts::FRAC_PI_2 * (q as f32 + k as f32 / 8.0);
+            outline.push((ox + r * a.cos(), oy + r * a.sin()));
+        }
     }
-    outline.extend([(h.x, -h.y), (h.x, h.y), (-h.x, h.y)]);
     let map = |x: f32, y: f32| -> egui::epaint::Vertex {
         let u = uv.left() + (x + h.x) / size.x * uv.width();
         let v = uv.top() + (y + h.y) / size.y * uv.height();
