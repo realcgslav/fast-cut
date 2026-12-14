@@ -18,6 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   rounded); they have all corners rounded, the same in the preview and the export.
 
 ### Added
+- "BETA" badge next to the app name and an About window (version, JLD Group Łukasz Dudzic, jldgroup.pl,
+  lukaszdudzic.pl, licences), opened from the badge or from Settings.
 - VA-API hardware encoding on Linux (Intel, AMD): H.264, HEVC and AV1 export presets, shown when the
   encoder works on the machine. Quality levels matched to the CPU export by SSIM.
 

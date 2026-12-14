@@ -6,6 +6,7 @@ description = "Desktop editor for short vertical videos with word-by-word captio
 authors = ["Łukasz Dudzic"]
 license = "MIT"
 repository = "https://github.com/realcgslav/fast-cut"
+homepage = "https://jldgroup.pl"
 readme = "README.md"
 keywords = ["video", "editor", "captions", "subtitles", "ffmpeg"]
 categories = ["multimedia::video"]

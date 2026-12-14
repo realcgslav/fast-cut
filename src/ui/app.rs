@@ -29,6 +29,7 @@ pub struct App {
     projects: Vec<Project>,
     new_film: NewFilm,
     settings_open: bool,
+    about_open: bool,
     key_buf: String,
     confirm_delete: Option<String>,
     home_toasts: Vec<(Toast, Instant)>,
@@ -137,6 +138,7 @@ impl App {
             projects: list_projects(),
             new_film: NewFilm { files: vec![], title: String::new(), format: 0, error: None, busy: None },
             settings_open: false,
+            about_open: false,
             key_buf: crate::settings::get().elevenlabs_key,
             confirm_delete: None,
             home_toasts: vec![],
@@ -365,6 +367,7 @@ impl eframe::App for App {
         self.intro_overlay(&ctx);
         self.project_settings_modal(&ctx);
         self.settings_window(&ctx);
+        self.about_window(&ctx);
         self.toasts(&ctx);
         self.screenshot(&ctx);
     }
@@ -423,6 +426,31 @@ impl eframe::App for App {
 
 fn default_title(files: &[PathBuf]) -> String {
     files.first().and_then(|f| f.file_stem()).map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
+}
+
+/// Link that opens in the default browser (egui's own hyperlinks need eframe's browser support, not built in).
+fn web_link(ui: &mut Ui, text: &str, url: &str) {
+    if ui.link(text).on_hover_text(url).clicked() {
+        let _ = open::that(url);
+    }
+}
+
+/// Small "BETA" pill next to the app name; a click opens About.
+fn beta_badge(ui: &mut Ui) -> egui::Response {
+    let font = FontId::new(9.5, bold());
+    let g = ui.painter().layout_no_wrap("BETA".into(), font, ACCENT_HI);
+    let size = g.size() + Vec2::new(10.0, 4.0);
+    let (r, resp) = ui.allocate_exact_size(size, Sense::click());
+    let p = ui.painter();
+    p.rect(
+        r,
+        CornerRadius::same(R_SM),
+        ACCENT.gamma_multiply(if resp.hovered() { 0.28 } else { 0.16 }),
+        Stroke::new(1.0, ACCENT.gamma_multiply(0.55)),
+        StrokeKind::Inside,
+    );
+    p.galley(r.center() - g.size() / 2.0, g, ACCENT_HI);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// App mark (also the window icon): a play triangle with a diagonal cut on a red tile.
@@ -1003,9 +1031,75 @@ impl App {
                         let _ = std::fs::create_dir_all(&dir);
                     }
                 });
+                ui.add_space(10.0);
+                ui.separator();
+                ui.horizontal(|ui| {
+                    ui.label(muted(format!("Fast Cut {} beta · JLD Group Łukasz Dudzic", env!("CARGO_PKG_VERSION"))));
+                    if button(ui, ic::INFO, t!("O programie", "About"), Kind::Ghost).clicked() {
+                        self.about_open = true;
+                    }
+                });
             });
         if !open {
             self.settings_open = false;
+        }
+    }
+
+    /// About: version, who makes it, links, licences.
+    fn about_window(&mut self, ctx: &egui::Context) {
+        if !self.about_open {
+            return;
+        }
+        let m = egui::Modal::new(egui::Id::new("about")).show(ctx, |ui| {
+            ui.set_width(380.0);
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.horizontal(|ui| {
+                app_mark(ui, 40.0);
+                ui.add_space(6.0);
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Fast Cut").font(FontId::new(T_LG, bold())).color(TEXT));
+                        beta_badge(ui);
+                    });
+                    ui.label(muted(tf!("Wersja {}", "Version {}", env!("CARGO_PKG_VERSION"))));
+                });
+            });
+            ui.add_space(6.0);
+            ui.label(t!(
+                "Szybki montaż krótkich filmów z napisami słowo po słowie: tniesz, poprawiasz napisy i eksportujesz gotowe pod Reels, TikToka i Shorts.",
+                "Fast editing of short videos with word-by-word captions: cut, fix the captions and export ready for Reels, TikTok and Shorts."
+            ));
+            ui.label(muted(t!(
+                "To wersja beta: program jest wciąż rozwijany i może mieć błędy.",
+                "This is a beta: the app is still in development and may have bugs."
+            )));
+            ui.add_space(8.0);
+            ui.label(RichText::new("© 2026 JLD Group Łukasz Dudzic").color(TEXT));
+            ui.horizontal(|ui| {
+                web_link(ui, "jldgroup.pl", "https://jldgroup.pl");
+                ui.label(RichText::new("·").color(FAINT));
+                web_link(ui, "lukaszdudzic.pl", "https://lukaszdudzic.pl");
+                ui.label(RichText::new("·").color(FAINT));
+                web_link(ui, "GitHub", env!("CARGO_PKG_REPOSITORY"));
+            });
+            ui.add_space(8.0);
+            ui.label(
+                RichText::new(t!(
+                    "Licencja MIT. Wbudowany FFmpeg: GPL v3. Kroje pisma: SIL Open Font License.",
+                    "MIT License. Built-in FFmpeg: GPL v3. Typefaces: SIL Open Font License."
+                ))
+                .size(T_XS)
+                .color(FAINT),
+            );
+            ui.add_space(10.0);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if button(ui, "", t!("Zamknij", "Close"), Kind::Normal).clicked() {
+                    self.about_open = false;
+                }
+            });
+        });
+        if m.should_close() {
+            self.about_open = false;
         }
     }
 
@@ -1236,6 +1330,9 @@ impl App {
         ui.add_space(4.0);
         app_mark(ui, 17.0);
         ui.label(RichText::new("Fast Cut").font(FontId::new(T_BODY, bold())).color(if self.editor.is_some() { DIM } else { TEXT }));
+        if beta_badge(ui).on_hover_text(t!("O programie", "About")).clicked() {
+            self.about_open = true;
+        }
         if let Some(ed) = &mut self.editor {
             ui.label(RichText::new("/").color(FAINT));
             let r = egui::TextEdit::singleline(&mut ed.p.name)

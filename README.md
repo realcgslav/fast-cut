@@ -7,6 +7,8 @@
 A native desktop editor for short vertical videos with word-by-word captions — Reels, TikTok, Shorts and Facebook clips.
 Written in Rust, runs on Windows and Linux, ships as a single executable with FFmpeg built in.
 
+> **Beta.** Fast Cut is in active development; expect rough edges and report bugs in the issue tracker.
+
 The interface is available in English and Polish. It follows the system language and can be switched in **Settings**.
 
 ## Features
@@ -166,6 +168,11 @@ assets/       caption and UI typefaces
 tools/        FFmpeg download and packaging scripts
 packaging/    Linux desktop entry and installer
 ```
+
+## Author
+
+Fast Cut is made by **JLD Group Łukasz Dudzic** ([jldgroup.pl](https://jldgroup.pl)) ·
+[lukaszdudzic.pl](https://lukaszdudzic.pl).
 
 ## License
 
