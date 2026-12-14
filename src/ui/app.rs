@@ -1420,13 +1420,23 @@ impl App {
             if let Some(ed) = &mut self.editor {
                 render_controls(ui, ed, narrow);
                 ui.add_space(4.0);
-                if icon_btn(ui, ic::KEYBOARD, t!("Skróty klawiszowe (?)", "Keyboard shortcuts (?)"), ed.show_shortcuts).clicked() {
-                    ed.show_shortcuts = !ed.show_shortcuts;
-                }
             }
             if icon_btn(ui, ic::GEAR_SIX, t!("Ustawienia aplikacji", "App settings"), self.settings_open).clicked() {
                 self.settings_open = true;
             }
+            // Help: keyboard shortcuts (in the editor) and About, on every screen
+            let help = icon_btn(ui, ic::QUESTION, t!("Pomoc", "Help"), self.about_open || self.editor.as_ref().is_some_and(|e| e.show_shortcuts));
+            egui::Popup::menu(&help).show(|ui| {
+                ui.set_min_width(200.0);
+                if let Some(ed) = &mut self.editor {
+                    if ui.button(format!("{}  {}", ic::KEYBOARD, t!("Skróty klawiszowe   ?", "Keyboard shortcuts   ?"))).clicked() {
+                        ed.show_shortcuts = true;
+                    }
+                }
+                if ui.button(format!("{}  {}", ic::INFO, t!("O programie", "About Fast Cut"))).clicked() {
+                    self.about_open = true;
+                }
+            });
         });
         home
     }
