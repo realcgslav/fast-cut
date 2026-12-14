@@ -435,22 +435,15 @@ fn web_link(ui: &mut Ui, text: &str, url: &str) {
     }
 }
 
-/// Small "BETA" pill next to the app name; a click opens About.
-fn beta_badge(ui: &mut Ui) -> egui::Response {
+/// Small "BETA" pill next to the app name (a label, not a control).
+fn beta_badge(ui: &mut Ui) {
     let font = FontId::new(9.5, bold());
     let g = ui.painter().layout_no_wrap("BETA".into(), font, ACCENT_HI);
     let size = g.size() + Vec2::new(10.0, 4.0);
-    let (r, resp) = ui.allocate_exact_size(size, Sense::click());
+    let (r, _) = ui.allocate_exact_size(size, Sense::hover());
     let p = ui.painter();
-    p.rect(
-        r,
-        CornerRadius::same(R_SM),
-        ACCENT.gamma_multiply(if resp.hovered() { 0.28 } else { 0.16 }),
-        Stroke::new(1.0, ACCENT.gamma_multiply(0.55)),
-        StrokeKind::Inside,
-    );
+    p.rect(r, CornerRadius::same(R_SM), ACCENT.gamma_multiply(0.16), Stroke::new(1.0, ACCENT.gamma_multiply(0.55)), StrokeKind::Inside);
     p.galley(r.center() - g.size() / 2.0, g, ACCENT_HI);
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// App mark (also the window icon): a play triangle with a diagonal cut on a red tile.
@@ -1330,9 +1323,7 @@ impl App {
         ui.add_space(4.0);
         app_mark(ui, 17.0);
         ui.label(RichText::new("Fast Cut").font(FontId::new(T_BODY, bold())).color(if self.editor.is_some() { DIM } else { TEXT }));
-        if beta_badge(ui).on_hover_text(t!("O programie", "About")).clicked() {
-            self.about_open = true;
-        }
+        beta_badge(ui);
         if let Some(ed) = &mut self.editor {
             ui.label(RichText::new("/").color(FAINT));
             let r = egui::TextEdit::singleline(&mut ed.p.name)
@@ -1417,26 +1408,20 @@ impl App {
             }
             ui.add_space(10.0);
             ui.spacing_mut().item_spacing.x = 6.0;
-            if let Some(ed) = &mut self.editor {
-                render_controls(ui, ed, narrow);
-                ui.add_space(4.0);
-            }
+            // one icon, one action (right to left: settings, about, shortcuts in the editor)
             if icon_btn(ui, ic::GEAR_SIX, t!("Ustawienia aplikacji", "App settings"), self.settings_open).clicked() {
                 self.settings_open = true;
             }
-            // Help: keyboard shortcuts (in the editor) and About, on every screen
-            let help = icon_btn(ui, ic::QUESTION, t!("Pomoc", "Help"), self.about_open || self.editor.as_ref().is_some_and(|e| e.show_shortcuts));
-            egui::Popup::menu(&help).show(|ui| {
-                ui.set_min_width(200.0);
-                if let Some(ed) = &mut self.editor {
-                    if ui.button(format!("{}  {}", ic::KEYBOARD, t!("Skróty klawiszowe   ?", "Keyboard shortcuts   ?"))).clicked() {
-                        ed.show_shortcuts = true;
-                    }
+            if icon_btn(ui, ic::INFO, t!("O programie", "About Fast Cut"), self.about_open).clicked() {
+                self.about_open = true;
+            }
+            if let Some(ed) = &mut self.editor {
+                if icon_btn(ui, ic::KEYBOARD, t!("Skróty klawiszowe (?)", "Keyboard shortcuts (?)"), ed.show_shortcuts).clicked() {
+                    ed.show_shortcuts = !ed.show_shortcuts;
                 }
-                if ui.button(format!("{}  {}", ic::INFO, t!("O programie", "About Fast Cut"))).clicked() {
-                    self.about_open = true;
-                }
-            });
+                ui.add_space(4.0);
+                render_controls(ui, ed, narrow);
+            }
         });
         home
     }
