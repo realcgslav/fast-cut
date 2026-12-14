@@ -126,9 +126,12 @@ pub fn show(ui: &mut Ui, ed: &mut Editor) {
     } else {
         let out = sa.show_rows(ui, ROW_H, rows.len(), |ui, range| {
             ui.spacing_mut().item_spacing.y = 0.0;
+            let mut row_rects = vec![];
             for ri in range {
-                caption_row(ui, ed, rows[ri], active == Some(rows[ri]));
+                let r = caption_row(ui, ed, rows[ri], active == Some(rows[ri]));
+                row_rects.push((rows[ri], r));
             }
+            insert_button(ui, ed, &row_rects);
         });
         ui.data_mut(|d| d.insert_temp(egui::Id::new("caplist-off"), out.state.offset.y));
         super::widgets::scroll_fades(ui, &out, PANEL);
@@ -267,7 +270,60 @@ fn transcribe_card(ui: &mut Ui, ed: &mut Editor) {
     });
 }
 
-fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) {
+/// "+" on the line under the hovered caption row: a new caption right after it. Drawn after all rows, so it
+/// stays on top of the next row; it keeps its row while the pointer is on the button itself.
+fn insert_button(ui: &mut Ui, ed: &mut Editor, rows: &[(usize, egui::Rect)]) {
+    let id = egui::Id::new("caplist-insert");
+    let Some(ptr) = ui.input(|i| i.pointer.hover_pos()) else { return };
+    if !ui.clip_rect().contains(ptr) || ed.transcribing.is_some() {
+        return;
+    }
+    let btn = |r: egui::Rect| egui::Rect::from_center_size(egui::pos2(r.left() + 34.0, r.bottom()), Vec2::splat(20.0));
+    let kept: Option<usize> = ui.data(|d| d.get_temp::<(usize, egui::Rect)>(id)).filter(|(_, b)| b.expand(2.0).contains(ptr)).map(|(i, _)| i);
+    let Some(&(i, r)) = kept.and_then(|k| rows.iter().find(|x| x.0 == k)).or_else(|| rows.iter().find(|(_, r)| r.contains(ptr))) else {
+        ui.data_mut(|d| d.remove::<(usize, egui::Rect)>(id));
+        return;
+    };
+    let b = btn(r);
+    ui.data_mut(|d| d.insert_temp(id, (i, b)));
+    let slot = ed.slot_after_caption(i);
+    let resp = ui.interact(b, id.with(i), Sense::click());
+    let p = ui.painter();
+    let hot = resp.hovered() && slot.is_some();
+    let col = if slot.is_none() {
+        FAINT
+    } else if hot {
+        ACCENT_HI
+    } else {
+        ACCENT
+    };
+    // insertion line across the row boundary, then the button on it
+    p.line_segment(
+        [egui::pos2(b.right() + 2.0, r.bottom()), egui::pos2(r.right() - 10.0, r.bottom())],
+        Stroke::new(1.0, col.gamma_multiply(if hot { 0.9 } else { 0.45 })),
+    );
+    p.circle(b.center(), 9.0, if hot { col } else { PANEL }, Stroke::new(1.2, col));
+    p.text(b.center(), Align2::CENTER_CENTER, ic::PLUS, FontId::proportional(11.0), if hot { Color32::WHITE } else { col });
+    let resp = if slot.is_some() {
+        resp.on_hover_text(t!("Nowy napis po tym", "New caption after this one"))
+    } else {
+        resp.on_hover_text(t!(
+            "Brak miejsca: następny napis zaczyna się od razu. Przesuń go na osi czasu.",
+            "No room: the next caption starts right away. Move it on the timeline."
+        ))
+    };
+    if resp.clicked() && slot.is_some() {
+        if let Some(c) = ed.captions.get(i) {
+            let at = c.words.last().map(|w| w.end).unwrap_or(c.end);
+            if let Some(n) = ed.add_text_caption(at) {
+                let t = ed.captions[n].text();
+                ed.editing = Some((n, t.clone(), t));
+            }
+        }
+    }
+}
+
+fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) -> egui::Rect {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_H), Sense::click());
     let cap = &ed.captions[i];
     let sel = ed.is_selected(cap);
@@ -315,7 +371,7 @@ fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) {
     let tx = inner.left() + 62.0;
     let text_rect = egui::Rect::from_min_max(egui::pos2(tx, inner.top() + 4.0), egui::pos2(inner.right() - 28.0, inner.bottom() - 4.0));
     let color = cap.words[0].cs.as_ref().and_then(|c| c.color.as_deref()).and_then(crate::core::style::Rgb::parse).map(|c| readable(c32(c))).unwrap_or(if em {
-        Color32::from_rgb(0xFF, 0x6B, 0x8A)
+        ACCENT_HI
     } else {
         TEXT
     });
@@ -390,6 +446,7 @@ fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) {
             ed.editing = Some((i, t.clone(), t));
         }
     }
+    rect
 }
 
 fn readable(c: Color32) -> Color32 {

@@ -503,6 +503,24 @@ impl Editor {
         Some((self.map.seq[lo], self.map.seq[hi] + clips[hi].len()))
     }
 
+    /// Makes caption `i` a fixed object: its words always form this one caption (no split by length, no merge
+    /// with the caption before or after). Called when a caption is moved or retimed by hand.
+    pub fn pin_caption(&mut self, i: usize) {
+        let Some(c) = self.captions.get(i) else { return };
+        let idx = c.word_idx.clone();
+        let (Some(&first), Some(&last)) = (idx.first(), idx.last()) else { return };
+        for &k in &idx {
+            if let Some(w) = self.p.words.get_mut(k) {
+                w.join_next = k != last;
+                w.break_after = k == last;
+            }
+        }
+        if let Some(prev) = first.checked_sub(1).and_then(|k| self.p.words.get_mut(k)) {
+            prev.break_after = true;
+        }
+        self.regroup();
+    }
+
     /// Where caption `i` may move: the stretch of source it sits in, between its neighbours (timeline time).
     pub fn caption_room(&self, i: usize) -> Option<(f64, f64)> {
         let c = self.captions.get(i)?;
@@ -534,23 +552,37 @@ impl Editor {
         self.touch();
     }
 
-    /// New text box on the caption track at timeline time `s` (after the caption there, if any), up to 2 s long;
-    /// selected and opened for editing.
-    pub fn add_text_caption(&mut self, s: f64) {
+    /// Free place for a new caption starting at timeline time `s` (moved past a caption that is there):
+    /// `(start, end)`, at most 2 s, inside one stretch of source and before the next caption. `None` when
+    /// there is less than 0.3 s.
+    pub fn free_slot(&self, s: f64) -> Option<(f64, f64)> {
         let dur = self.map.duration;
         if dur <= 0.0 {
-            return;
+            return None;
         }
         let mut s = s.clamp(0.0, (dur - 0.05).max(0.0));
-        if let Some(c) = self.captions.iter().find(|c| s >= c.start && s < c.end) {
+        if let Some(c) = self.captions.iter().find(|c| s >= c.words[0].start && s < c.words.last().map(|w| w.end).unwrap_or(c.end)) {
             s = c.words.last().map(|w| w.end).unwrap_or(c.end);
         }
-        let Some((_, hi)) = self.run_bounds_seq(s) else { return };
+        let (_, hi) = self.run_bounds_seq(s)?;
         let next = self.captions.iter().map(|c| c.words[0].start).filter(|&a| a > s + 1e-6).fold(hi, f64::min);
         let e = (s + 2.0).min(next);
-        if e - s < 0.3 {
-            return self.error(t!("Tu nie ma miejsca na napis.", "There is no room for a caption here."));
-        }
+        (e - s >= 0.3).then_some((s, e))
+    }
+
+    /// Free place right after caption `i`.
+    pub fn slot_after_caption(&self, i: usize) -> Option<(f64, f64)> {
+        let c = self.captions.get(i)?;
+        self.free_slot(c.words.last()?.end)
+    }
+
+    /// New text box on the caption track at timeline time `s` (after the caption there, if any), up to 2 s long;
+    /// selected and opened for editing. Returns the new caption's index.
+    pub fn add_text_caption(&mut self, s: f64) -> Option<usize> {
+        let Some((s, e)) = self.free_slot(s) else {
+            self.error(t!("Tu nie ma miejsca na napis.", "There is no room for a caption here."));
+            return None;
+        };
         let src = self.map.to_src(s);
         let mut w = Word::new(t!("Tekst", "Text"), src, src + (e - s));
         w.manual = true;
@@ -561,10 +593,10 @@ impl Editor {
         self.touch();
         self.clear_selection();
         self.sel_words.insert(at);
-        if let Some(i) = self.captions.iter().position(|c| c.word_idx.contains(&at)) {
-            self.focus_caption = Some(i);
-            self.scroll_to_caption = Some(i);
-        }
+        let i = self.captions.iter().position(|c| c.word_idx.contains(&at))?;
+        self.focus_caption = Some(i);
+        self.scroll_to_caption = Some(i);
+        Some(i)
     }
 
     /// Removes the selected captions' text from the caption track (the video stays as it is).

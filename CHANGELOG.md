@@ -5,6 +5,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- Captions list: a `+` under the hovered row inserts a new caption right after it.
+- Caption track: a ghost of the new caption follows the pointer over empty space, a click adds it;
+  double-click a caption to type its text in place.
+
+### Changed
+- New look: warm grey surfaces with a pastel red accent (no purple), new app mark colours, a consistent
+  type scale and section labels, better text contrast. Default caption colours follow the new palette
+  (saved projects keep theirs).
+
+### Fixed
+- Moving a caption on the timeline no longer merges it with or splits it from its neighbours: a caption
+  moved or retimed by hand keeps its words together. Edge handles are thin strips inside each end
+  (visible on hover), so the rest of the block always moves the caption.
+
 ## [0.3.0] - 2026-12-14
 
 First public release.

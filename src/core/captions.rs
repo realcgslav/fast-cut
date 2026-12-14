@@ -383,6 +383,21 @@ mod tests {
     }
 
     #[test]
+    fn pinned_words_stay_one_caption() {
+        // five words that would normally make two captions, pinned as one (join_next + break before and after)
+        let mut w = ws("raz dwa trzy cztery pięć sześć siedem");
+        w[0].break_after = true;
+        for k in 1..6 {
+            w[k].join_next = k < 5;
+        }
+        w[5].break_after = true;
+        let idx: Vec<_> = w.iter().enumerate().collect();
+        let caps = group_captions(&idx, &GroupOptions::default());
+        let texts: Vec<String> = caps.iter().map(|c| c.text()).collect();
+        assert_eq!(texts, ["raz", "dwa trzy cztery pięć sześć", "siedem"]);
+    }
+
+    #[test]
     fn no_sticky_end() {
         let w = ws("idziemy do sklepu po chleb i mleko");
         let idx: Vec<_> = w.iter().enumerate().collect();

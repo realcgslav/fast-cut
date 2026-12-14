@@ -117,6 +117,8 @@ pub struct TimelineState {
     last_x: (f32, f32, f32, f32),
     /// timeline time where the caption track's context menu was opened
     cap_menu_at: f64,
+    /// caption edited in place on the timeline: (caption index, text being typed, original text, focus requested)
+    cap_edit: Option<(usize, String, String, bool)>,
 }
 
 impl Default for TimelineState {
@@ -137,6 +139,7 @@ impl Default for TimelineState {
             last_layout: vec![],
             last_x: (0.0, 0.0, 0.0, 0.0),
             cap_menu_at: 0.0,
+            cap_edit: None,
         }
     }
 }
@@ -207,7 +210,7 @@ impl TimelineState {
         let heads = Rect::from_min_size(area.min, Vec2::new(HEAD_W, area.height()));
         let body = Rect::from_min_max(egui::pos2(area.left() + HEAD_W, area.top()), area.max);
         let p = ui.painter_at(area);
-        p.rect_filled(area, CornerRadius::ZERO, Color32::from_rgb(0x0D, 0x0D, 0x16));
+        p.rect_filled(area, CornerRadius::ZERO, FIELD);
 
         // —— track layout (top down): N1, Vn…V2, V1, A1, A2…; scrolls vertically under the ruler
         let vt = ed.p.video_tracks.max(1);
@@ -403,7 +406,7 @@ impl TimelineState {
         }
         for &(l, y, h) in &lanes {
             let active = matches!(l, Lane::Ovl(t) if t == ed.active_vtrack) || matches!(l, Lane::Aud(k) if k == ed.active_atrack);
-            bp.rect_filled(lane(y, h), CornerRadius::ZERO, if active { Color32::from_rgb(0x15, 0x15, 0x24) } else { Color32::from_rgb(0x12, 0x12, 0x1E) });
+            bp.rect_filled(lane(y, h), CornerRadius::ZERO, if active { Color32::from_rgb(0x1C, 0x1B, 0x19) } else { Color32::from_rgb(0x16, 0x15, 0x14) });
         }
         let end_x = x_of(dur);
         bp.rect_filled(Rect::from_min_max(egui::pos2(end_x, ruler.bottom()), body.max), CornerRadius::ZERO, Color32::from_black_alpha(70));
@@ -437,20 +440,47 @@ impl TimelineState {
         }
 
         // —— N1: captions
-        let cap_bg = ui.interact(lane(y_cap, CAP_H).intersect(body_l), ui.id().with("cap-bg"), Sense::click());
-        if cap_bg.clicked() {
-            ed.clear_selection();
-        }
-        if let Some(q) = cap_bg.interact_pointer_pos() {
-            if cap_bg.double_clicked() {
-                ed.add_text_caption(s_of(q.x));
-            }
-            if cap_bg.secondary_clicked() {
+        // Blocks are objects: drag the body to move, the thin edge handles to retime, double-click to type.
+        // Empty track: a ghost of the new caption follows the pointer; click adds it.
+        let cap_lane = lane(y_cap, CAP_H).intersect(body_l);
+        let cap_bg = ui.interact(cap_lane, ui.id().with("cap-bg"), Sense::click());
+        if cap_bg.secondary_clicked() {
+            if let Some(q) = cap_bg.interact_pointer_pos() {
                 self.cap_menu_at = s_of(q.x);
             }
         }
+        if self.drag.is_none() && ed.tool == Tool::Select {
+            if let Some(q) = cap_bg.hover_pos() {
+                if let Some((ga, gb)) = ed.free_slot(s_of(q.x)) {
+                    let gr = Rect::from_min_max(egui::pos2(x_of(ga) + 0.5, y_cap + 2.0), egui::pos2(x_of(gb) - 0.5, y_cap + CAP_H - 2.0));
+                    bp.rect(gr, CornerRadius::same(5), CAP_LANE.gamma_multiply(0.25), Stroke::new(1.0, CAP_LANE.gamma_multiply(0.9)), StrokeKind::Inside);
+                    super::widgets::text_fit(
+                        &bp.with_clip_rect(gr.shrink(2.0).intersect(body_l)),
+                        egui::pos2(gr.left() + 6.0, gr.center().y),
+                        Align2::LEFT_CENTER,
+                        format!("{}  {}", ic::PLUS, t!("Nowy napis", "New caption")),
+                        FontId::new(11.0, medium()),
+                        DIM,
+                        gr.width() - 10.0,
+                    );
+                    hover_cursor = Some(egui::CursorIcon::Copy);
+                    if cap_bg.clicked() {
+                        let at = s_of(q.x);
+                        if let Some(n) = ed.add_text_caption(at) {
+                            let t = ed.captions[n].text();
+                            ed.focus_caption = None;
+                            ed.editing = None;
+                            self.cap_edit = Some((n, t.clone(), t, false));
+                        }
+                    }
+                }
+            }
+        }
+        if cap_bg.clicked() && self.cap_edit.is_none() {
+            ed.clear_selection();
+        }
         let menu_at = self.cap_menu_at;
-        cap_bg.on_hover_text(t!("Dwuklik: nowy napis", "Double-click: new caption")).context_menu(|ui| {
+        cap_bg.context_menu(|ui| {
             if ui.button(t!("Dodaj napis tutaj", "Add caption here")).clicked() {
                 ed.add_text_caption(menu_at);
                 ui.close();
@@ -462,12 +492,19 @@ impl TimelineState {
             .enumerate()
             .map(|(i, c)| (i, c.start, c.end, c.text(), ed.is_selected(c), c.words[0].em, c.words.iter().any(|w| w.doubt)))
             .collect();
+        let dragging_cap = match &self.drag {
+            Some(Drag::Cap(cd)) => cd.idx.first().copied(),
+            _ => None,
+        };
+        let mut edit_rect: Option<Rect> = None;
         for (i, a, b, text, sel, em, doubt) in caps {
             let (xa, xb) = (x_of(a), x_of(b).max(x_of(a) + 2.0));
             if !visible(xa, xb) {
                 continue;
             }
             let r = Rect::from_min_max(egui::pos2(xa + 0.5, y_cap + 2.0), egui::pos2(xb - 0.5, y_cap + CAP_H - 2.0));
+            let resp = ui.interact(r.intersect(body_l), ui.id().with(("cap", i)), Sense::click_and_drag());
+            let active = sel || resp.hovered() || dragging_cap.is_some_and(|w| ed.captions[i].word_idx.contains(&w));
             let col = if sel {
                 ACCENT
             } else if em {
@@ -479,34 +516,49 @@ impl TimelineState {
             if doubt {
                 bp.circle_filled(egui::pos2(r.right() - 5.0, r.top() + 5.0), 2.5, AMBER);
             }
-            if r.width() > 18.0 {
-                let pc = bp.with_clip_rect(r.shrink(3.0).intersect(body_l));
-                super::widgets::text_fit(
-                    &pc,
-                    egui::pos2(r.left() + 6.0, r.center().y),
-                    Align2::LEFT_CENTER,
-                    text,
-                    FontId::new(11.5, medium()),
-                    Color32::WHITE,
-                    r.width() - 12.0,
-                );
-            }
-            let resp = ui.interact(r.intersect(body_l), ui.id().with(("cap", i)), Sense::click_and_drag());
+            // edge handles: a thin strip inside each end, a quarter of the block at most
+            let hw = (r.width() * 0.25).clamp(2.0, 7.0);
             let edge = |q: Pos2| -> Option<bool> {
-                if r.width() < 16.0 {
+                if r.width() < 10.0 {
                     None
-                } else if (q.x - r.left()).abs() < 6.0 {
+                } else if q.x - r.left() < hw {
                     Some(true)
-                } else if (q.x - r.right()).abs() < 6.0 {
+                } else if r.right() - q.x < hw {
                     Some(false)
                 } else {
                     None
                 }
             };
-            if let Some(q) = resp.hover_pos() {
-                if ed.tool == Tool::Select && edge(q).is_some() {
-                    hover_cursor = Some(egui::CursorIcon::ResizeHorizontal);
+            if active && r.width() >= 10.0 {
+                for x in [r.left() + hw / 2.0 + 0.5, r.right() - hw / 2.0 - 0.5] {
+                    bp.line_segment(
+                        [egui::pos2(x, r.top() + 7.0), egui::pos2(x, r.bottom() - 7.0)],
+                        Stroke::new(2.0, if sel { ON_ACCENT.gamma_multiply(0.8) } else { Color32::WHITE.gamma_multiply(0.7) }),
+                    );
                 }
+            }
+            let editing_here = self.cap_edit.as_ref().is_some_and(|e| e.0 == i);
+            if editing_here {
+                edit_rect = Some(r);
+            } else if r.width() > 18.0 {
+                let pc = bp.with_clip_rect(r.shrink2(Vec2::new(hw + 2.0, 3.0)).intersect(body_l));
+                super::widgets::text_fit(
+                    &pc,
+                    egui::pos2(r.left() + hw + 4.0, r.center().y),
+                    Align2::LEFT_CENTER,
+                    text,
+                    FontId::new(11.5, medium()),
+                    if sel { ON_ACCENT } else { Color32::WHITE },
+                    r.width() - 2.0 * hw - 8.0,
+                );
+            }
+            if let Some(q) = resp.hover_pos() {
+                if ed.tool == Tool::Select {
+                    hover_cursor = Some(if edge(q).is_some() { egui::CursorIcon::ResizeHorizontal } else { egui::CursorIcon::Grab });
+                }
+            }
+            if resp.dragged() && dragging_cap.is_some() {
+                hover_cursor = Some(egui::CursorIcon::Grabbing);
             }
             if resp.contains_pointer() && ui.input(|i| i.pointer.primary_pressed()) {
                 ed.select_caption(i, mods.shift, mods.ctrl || mods.command);
@@ -514,16 +566,22 @@ impl TimelineState {
                 let _ = a;
             }
             if resp.double_clicked() {
-                ed.focus_caption = Some(i);
+                let t = ed.captions[i].text();
+                ed.focus_caption = None;
+                ed.editing = None;
+                self.cap_edit = Some((i, t.clone(), t, false));
             }
             if resp.drag_started() && ed.tool == Tool::Select {
-                if let (Some(q), Some(room), Some(c)) =
-                    (ui.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos()), ed.caption_room(i), ed.captions.get(i).cloned())
-                {
-                    let orig: Vec<_> = c.word_idx.iter().filter_map(|&k| ed.p.words.get(k).cloned()).collect();
-                    let span = (c.words[0].start, c.words.last().map(|w| w.end).unwrap_or(c.end));
+                if let Some(q) = ui.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos()) {
                     ed.push_undo();
-                    self.drag = Some(Drag::Cap(CapDrag { idx: c.word_idx.clone(), orig, span, room, edge: edge(q), x0: q.x }));
+                    // a caption touched by hand becomes a fixed object: its words stay together and never merge
+                    // with the neighbours while it moves
+                    ed.pin_caption(i);
+                    if let (Some(room), Some(c)) = (ed.caption_room(i), ed.captions.get(i).cloned()) {
+                        let orig: Vec<_> = c.word_idx.iter().filter_map(|&k| ed.p.words.get(k).cloned()).collect();
+                        let span = (c.words[0].start, c.words.last().map(|w| w.end).unwrap_or(c.end));
+                        self.drag = Some(Drag::Cap(CapDrag { idx: c.word_idx.clone(), orig, span, room, edge: edge(q), x0: q.x }));
+                    }
                 }
             }
             resp.context_menu(|ui| {
@@ -531,7 +589,21 @@ impl TimelineState {
                     ed.select_caption(i, false, false);
                 }
                 if ui.button(t!("Edytuj tekst", "Edit text")).clicked() {
-                    ed.focus_caption = Some(i);
+                    let t = ed.captions[i].text();
+                    ed.focus_caption = None;
+                    ed.editing = None;
+                    self.cap_edit = Some((i, t.clone(), t, false));
+                    ui.close();
+                }
+                if ui.button(t!("Nowy napis po tym", "New caption after this one")).clicked() {
+                    if let Some(at) = ed.captions.get(i).and_then(|c| c.words.last()).map(|w| w.end) {
+                        if let Some(n) = ed.add_text_caption(at) {
+                            let t = ed.captions[n].text();
+                            ed.focus_caption = None;
+                            ed.editing = None;
+                            self.cap_edit = Some((n, t.clone(), t, false));
+                        }
+                    }
                     ui.close();
                 }
                 if ui.button(t!("Usuń napis (obraz zostaje)", "Delete caption (keep the video)")).clicked() {
@@ -539,6 +611,42 @@ impl TimelineState {
                     ui.close();
                 }
             });
+        }
+        // typing in place: a field over the block, at least wide enough for a few words
+        if let Some((i, mut buf, orig, focused)) = self.cap_edit.take() {
+            if let Some(r) = edit_rect {
+                let fr = Rect::from_min_size(r.min, Vec2::new(r.width().max(200.0), r.height()));
+                let mut done = false;
+                let mut cancel = false;
+                egui::Area::new(ui.id().with("cap-edit")).order(egui::Order::Foreground).fixed_pos(fr.min).show(&ctx, |ui| {
+                    egui::Frame::NONE
+                        .fill(RAISED2)
+                        .stroke(Stroke::new(1.5, ACCENT_HI))
+                        .corner_radius(CornerRadius::same(5))
+                        .inner_margin(egui::Margin::symmetric(6, 0))
+                        .show(ui, |ui| {
+                            let te = egui::TextEdit::singleline(&mut buf)
+                                .font(FontId::new(12.5, medium()))
+                                .frame(egui::Frame::NONE)
+                                .desired_width(fr.width() - 12.0)
+                                .min_size(Vec2::new(0.0, fr.height() - 2.0))
+                                .vertical_align(egui::Align::Center);
+                            let te = ui.add(te);
+                            if !focused {
+                                te.request_focus();
+                            }
+                            cancel = ui.input(|i| i.key_pressed(egui::Key::Escape));
+                            done = te.lost_focus() || (focused && !te.has_focus());
+                        });
+                });
+                if cancel {
+                    // nothing to keep
+                } else if done {
+                    ed.commit_caption(i, &buf, &orig);
+                } else {
+                    self.cap_edit = Some((i, buf, orig, true));
+                }
+            }
         }
 
         // —— V2: overlays
