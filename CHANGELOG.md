@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Changed
 - Speech recognition uses ElevenLabs Scribe v3 (`scribe_v3`). Key terms are cleaned up to the API limits
   (at most 50 characters and 5 words each, no `<>{}[]\`) instead of failing the request.
+- Captions list: clicking a caption selects it and opens it for typing without moving the list; selecting a
+  caption on the timeline brings it to the middle of the list.
+- Captions list: the review and emphasis markers stay visible and explain themselves on hover (the review
+  tooltip names the unsure words); the trash icon has its own place next to them. The `+` for a new caption
+  sits in the middle of the row edge.
+
+### Fixed
+- Captions list rows drifted while scrolling (the list counted a different row pitch than it drew), which
+  could push the selected caption out of view.
 
 ## [0.3.0] - 2026-12-14
 

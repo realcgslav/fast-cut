@@ -37,6 +37,15 @@ pub enum Toast {
 }
 
 /// Words of one file (file time) and the parts of the file they come from.
+/// How the captions list brings a caption into view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CaptionScroll {
+    /// only when it is out of view (playback, arrow keys, a new caption)
+    Reveal,
+    /// to the middle of the list (selected somewhere else, e.g. on the timeline)
+    Center,
+}
+
 pub type TranscribeResult = Vec<(String, Vec<crate::core::spans::Span>, Vec<Word>)>;
 
 pub struct TranscribeJob {
@@ -92,7 +101,8 @@ pub struct Editor {
     caption_added_at: Option<std::time::Instant>,
     /// select the whole text when the caption field gets focus (a new caption's placeholder)
     pub select_all_on_focus: bool,
-    pub scroll_to_caption: Option<usize>,
+    /// Captions list scroll request. Clicking in the list itself never scrolls it.
+    pub scroll_to_caption: Option<(usize, CaptionScroll)>,
     // saving
     pub dirty: bool,
     pub last_change: Instant,
@@ -387,7 +397,7 @@ impl Editor {
         if let Some(t) = target {
             self.seek_seq(t + 0.001);
             if let Some(i) = starts.iter().position(|x| *x == t) {
-                self.scroll_to_caption = Some(i);
+                self.scroll_to_caption = Some((i, CaptionScroll::Reveal));
             }
         }
     }
@@ -621,7 +631,7 @@ impl Editor {
         self.sel_words.insert(at);
         let i = self.captions.iter().position(|c| c.word_idx.contains(&at))?;
         self.focus_caption = Some(i);
-        self.scroll_to_caption = Some(i);
+        self.scroll_to_caption = Some((i, CaptionScroll::Reveal));
         Some(i)
     }
 
@@ -633,7 +643,6 @@ impl Editor {
         }
         self.editing = Some((i, t.clone(), t));
         self.focus_caption = Some(i);
-        self.scroll_to_caption = Some(i);
         self.select_all_on_focus = select_all;
     }
 

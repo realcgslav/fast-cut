@@ -527,7 +527,7 @@ impl TimelineState {
             }
             if resp.contains_pointer() && ui.input(|i| i.pointer.primary_pressed()) {
                 ed.select_caption(i, mods.shift, mods.ctrl || mods.command);
-                ed.scroll_to_caption = Some(i);
+                ed.scroll_to_caption = Some((i, super::editor::CaptionScroll::Center));
                 let _ = a;
             }
             if resp.double_clicked() {

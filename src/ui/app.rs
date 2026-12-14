@@ -774,6 +774,7 @@ impl App {
                         Key::Enter => {
                             if let Some(i) = ed.caption_under_head() {
                                 ed.edit_caption_text(i, false);
+                                ed.scroll_to_caption = Some((i, super::editor::CaptionScroll::Reveal));
                             }
                         }
                         Key::Escape => {

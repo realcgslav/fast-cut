@@ -619,7 +619,7 @@ fn style_sections(ui: &mut Ui, ed: &mut Editor) {
                 .or_else(|| ed.captions.iter().enumerate().find(|(_, c)| c.words[0].em).map(|(i, c)| (i, c.start)));
             if let Some((i, x)) = next {
                 ed.seek_seq(x + 0.001);
-                ed.scroll_to_caption = Some(i);
+                ed.scroll_to_caption = Some((i, super::editor::CaptionScroll::Center));
             }
         }
     });

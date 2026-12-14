@@ -1,7 +1,7 @@
 //! Captions panel: list for corrections (virtualised), find and replace, numbers as digits, text-based editing,
 //! transcription.
 
-use super::editor::Editor;
+use super::editor::{CaptionScroll, Editor};
 use super::theme::*;
 use super::widgets::{Kind, button, button_ex, ic, icon_btn, muted, switch};
 use egui::{Align2, Color32, CornerRadius, FontId, RichText, Sense, Stroke, StrokeKind, Ui, Vec2, Widget};
@@ -103,13 +103,20 @@ pub fn show(ui: &mut Ui, ed: &mut Editor) {
     let active = ed.caption_under_head();
     let playing = ed.player.is_playing();
     let mut sa = egui::ScrollArea::vertical().id_salt("caplist").max_height(list_h).auto_shrink([false, false]);
-    let target = ed.scroll_to_caption.take().or(if playing { active } else { None });
-    if let Some(t) = target {
+    // Scrolls only on request from elsewhere (timeline, keys, playback), never because of a click in the list.
+    let target = ed.scroll_to_caption.take().or(if playing { active.map(|a| (a, CaptionScroll::Reveal)) } else { None });
+    if let Some((t, mode)) = target {
         if let Some(pos) = rows.iter().position(|&r| r == t) {
             let off = ui.data(|d| d.get_temp::<f32>(egui::Id::new("caplist-off"))).unwrap_or(0.0);
             let y = pos as f32 * ROW_H;
-            if y < off || y > off + list_h - ROW_H * 2.0 {
-                sa = sa.vertical_scroll_offset((y - list_h / 3.0).max(0.0));
+            let max_off = (rows.len() as f32 * ROW_H - list_h).max(0.0);
+            let to = match mode {
+                CaptionScroll::Center => Some(y + ROW_H / 2.0 - list_h / 2.0),
+                CaptionScroll::Reveal if y < off || y + ROW_H > off + list_h => Some(y - list_h / 3.0),
+                CaptionScroll::Reveal => None,
+            };
+            if let Some(to) = to {
+                sa = sa.vertical_scroll_offset(to.clamp(0.0, max_off));
             }
         }
     }
@@ -138,8 +145,11 @@ pub fn show(ui: &mut Ui, ed: &mut Editor) {
         });
         ui.add_space(list_h - 150.0);
     } else {
+        // rows sit edge to edge: show_rows must count the same pitch as the rows are drawn with, otherwise
+        // every scroll change shifts the rows against the offsets computed above
+        let spacing = ui.spacing().item_spacing.y;
+        ui.spacing_mut().item_spacing.y = 0.0;
         let out = sa.show_rows(ui, ROW_H, rows.len(), |ui, range| {
-            ui.spacing_mut().item_spacing.y = 0.0;
             let mut row_rects = vec![];
             for ri in range {
                 // a row may delete, split or merge captions: the remaining rows are stale until the next frame
@@ -155,7 +165,10 @@ pub fn show(ui: &mut Ui, ed: &mut Editor) {
                 ui.ctx().request_repaint();
             }
         });
+        ui.spacing_mut().item_spacing.y = spacing;
         ui.data_mut(|d| d.insert_temp(egui::Id::new("caplist-off"), out.state.offset.y));
+        #[cfg(test)]
+        ui.data_mut(|d| d.insert_temp(egui::Id::new("caplist-clip"), out.inner_rect));
         super::widgets::scroll_fades(ui, &out, PANEL);
     }
 
@@ -295,15 +308,15 @@ fn transcribe_card(ui: &mut Ui, ed: &mut Editor) {
     });
 }
 
-/// "+" on the line under the hovered caption row: a new caption right after it. Drawn after all rows, so it
-/// stays on top of the next row; it keeps its row while the pointer is on the button itself.
+/// "+" centred on the bottom edge of the hovered caption row: a new caption right after it. Drawn after all rows,
+/// so it stays on top of the next row; it keeps its row while the pointer is on the button itself.
 fn insert_button(ui: &mut Ui, ed: &mut Editor, rows: &[(usize, egui::Rect)]) {
     let id = egui::Id::new("caplist-insert");
     let Some(ptr) = ui.input(|i| i.pointer.hover_pos()) else { return };
     if !ui.clip_rect().contains(ptr) || ed.transcribing.is_some() {
         return;
     }
-    let btn = |r: egui::Rect| egui::Rect::from_center_size(egui::pos2(r.left() + 34.0, r.bottom()), Vec2::splat(20.0));
+    let btn = |r: egui::Rect| egui::Rect::from_center_size(egui::pos2(r.center().x, r.bottom()), Vec2::splat(20.0));
     let kept: Option<usize> = ui.data(|d| d.get_temp::<(usize, egui::Rect)>(id)).filter(|(_, b)| b.expand(2.0).contains(ptr)).map(|(i, _)| i);
     let Some(&(i, r)) = kept.and_then(|k| rows.iter().find(|x| x.0 == k)).or_else(|| rows.iter().find(|(_, r)| r.contains(ptr))) else {
         ui.data_mut(|d| d.remove::<(usize, egui::Rect)>(id));
@@ -322,11 +335,6 @@ fn insert_button(ui: &mut Ui, ed: &mut Editor, rows: &[(usize, egui::Rect)]) {
     } else {
         ACCENT
     };
-    // insertion line across the row boundary, then the button on it
-    p.line_segment(
-        [egui::pos2(b.right() + 2.0, r.bottom()), egui::pos2(r.right() - 10.0, r.bottom())],
-        Stroke::new(1.0, col.gamma_multiply(if hot { 0.9 } else { 0.45 })),
-    );
     p.circle(b.center(), 9.0, if hot { col } else { PANEL }, Stroke::new(1.2, col));
     p.text(b.center(), Align2::CENTER_CENTER, ic::PLUS, FontId::proportional(11.0), if hot { Color32::WHITE } else { col });
     let resp = if slot.is_some() {
@@ -345,14 +353,46 @@ fn insert_button(ui: &mut Ui, ed: &mut Editor, rows: &[(usize, egui::Rect)]) {
     }
 }
 
+/// Status shown at the right end of a caption row.
+enum Marker {
+    /// emphasised caption (S)
+    Emphasis,
+    /// the model was unsure about these words
+    Doubt(Vec<String>),
+}
+
+fn marker(ed: &Editor, i: usize) -> Option<Marker> {
+    let c = ed.captions.get(i)?;
+    let unsure: Vec<String> = c.words.iter().filter(|w| w.doubt).map(|w| w.text.clone()).collect();
+    if !unsure.is_empty() {
+        Some(Marker::Doubt(unsure))
+    } else if c.words[0].em {
+        Some(Marker::Emphasis)
+    } else {
+        None
+    }
+}
+
+/// Right end of a row (inside its padding): the marker's place, always shown.
+fn marker_rect(inner: egui::Rect) -> egui::Rect {
+    egui::Rect::from_center_size(egui::pos2(inner.right() - 16.0, inner.center().y), Vec2::splat(24.0))
+}
+
+/// The trash icon's place (shown on hover): left of the marker, or in its place when there is none.
+fn trash_rect(inner: egui::Rect, has_marker: bool) -> egui::Rect {
+    marker_rect(inner).translate(Vec2::new(if has_marker { -26.0 } else { 0.0 }, 0.0))
+}
+
 fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) -> egui::Rect {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_H), Sense::click());
     let Some(cap) = ed.captions.get(i) else {
         return ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_H), Sense::hover()).0;
     };
+    #[cfg(test)]
+    ui.data_mut(|d| d.insert_temp(egui::Id::new(("caprow", i)), rect));
     let sel = ed.is_selected(cap);
     let em = cap.words[0].em;
-    let doubt = cap.words.iter().any(|w| w.doubt);
+    let mark = marker(ed, i);
     let seq = cap.start;
     let text = cap.text();
     let p = ui.painter().clone();
@@ -393,7 +433,9 @@ fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) -> egui::Re
         if active { ACCENT_HI } else { FAINT },
     );
     let tx = inner.left() + 62.0;
-    let text_rect = egui::Rect::from_min_max(egui::pos2(tx, inner.top() + 4.0), egui::pos2(inner.right() - 28.0, inner.bottom() - 4.0));
+    // the text stops before the trash's place, so hovering never covers it
+    let text_rect =
+        egui::Rect::from_min_max(egui::pos2(tx, inner.top() + 4.0), egui::pos2(trash_rect(inner, mark.is_some()).left() - 4.0, inner.bottom() - 4.0));
     let color = cap.words[0].cs.as_ref().and_then(|c| c.color.as_deref()).and_then(crate::core::style::Rgb::parse).map(|c| readable(c32(c))).unwrap_or(if em {
         ACCENT_HI
     } else {
@@ -441,9 +483,33 @@ fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) -> egui::Re
             text_rect.width(),
         );
     }
+    // marker: always visible, with its own explanation on hover
+    if let Some(m) = &mark {
+        let mr = marker_rect(inner);
+        let (glyph, font, col, tip) = match m {
+            Marker::Emphasis => (
+                egui_phosphor::fill::STAR,
+                FontId::new(13.0, egui::FontFamily::Name("fill".into())),
+                ACCENT_HI,
+                t!("Wyróżniony napis (S)", "Emphasised caption (S)").to_string(),
+            ),
+            Marker::Doubt(words) => {
+                let list = words.iter().map(|w| format!("„{w}”")).collect::<Vec<_>>().join(", ");
+                (
+                    ic::WARNING_CIRCLE,
+                    FontId::proportional(15.0),
+                    AMBER,
+                    tf!("Model nie był pewny: {list}. Sprawdź i popraw, jeśli trzeba.", "The model was unsure about: {list}. Check it and fix it if needed."),
+                )
+            }
+        };
+        p.text(mr.center(), Align2::CENTER_CENTER, glyph, font, col);
+        ui.interact(mr, ui.id().with(("cap-mark", i)), Sense::hover()).on_hover_text(tip);
+    }
+    // trash: on hover (and while typing), in its own place next to the marker
     let pointer_in = ui.input(|i| i.pointer.hover_pos()).is_some_and(|q| inner.contains(q) && ui.clip_rect().contains(q));
     if pointer_in || editing {
-        let tr = egui::Rect::from_center_size(egui::pos2(inner.right() - 14.0, inner.center().y), Vec2::splat(24.0));
+        let tr = trash_rect(inner, mark.is_some());
         let tresp = ui.interact(tr, ui.id().with(("cap-del", i)), Sense::click());
         if tresp.hovered() {
             p.rect_filled(tr, CornerRadius::same(R_SM), RED.gamma_multiply(0.18));
@@ -453,27 +519,15 @@ fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) -> egui::Re
             ed.delete_caption(i);
             return rect;
         }
-    } else if em {
-        p.text(
-            egui::pos2(inner.right() - 12.0, inner.center().y),
-            Align2::CENTER_CENTER,
-            egui_phosphor::fill::STAR,
-            FontId::new(13.0, egui::FontFamily::Name("fill".into())),
-            RED,
-        );
-    } else if doubt {
-        p.text(egui::pos2(inner.right() - 12.0, inner.center().y), Align2::CENTER_CENTER, ic::WARNING_CIRCLE, FontId::proportional(14.0), AMBER);
     }
-    let resp =
-        if doubt { resp.on_hover_text(t!("Model nie był pewny tego słowa: sprawdź", "The model was unsure about this word: check it")) } else { resp };
     if resp.clicked() {
         let m = ui.input(|i| i.modifiers);
         if m.shift || m.ctrl || m.command {
             ed.select_caption(i, m.shift, m.ctrl || m.command);
         } else {
-            ed.sel_words.clear();
-            ed.clip_sel.clear();
-            ed.ovl_sel.clear();
+            // select it (the timeline shows it too), move the playhead there and open it for typing;
+            // the list itself stays where it is
+            ed.select_caption(i, false, false);
             ed.sel_anchor = Some(i);
             if ed.player.is_playing() {
                 ed.toggle_play();
@@ -499,41 +553,158 @@ fn readable(c: Color32) -> Color32 {
 
 #[cfg(test)]
 mod tests {
+    use super::Editor;
+    use egui::{Event, PointerButton, Pos2, Rect, pos2, vec2};
+
+    const W: f32 = 500.0;
+
+    /// The real captions panel in a headless egui context (files go wherever XDG_* point).
+    struct Harness {
+        ctx: egui::Context,
+        ed: Editor,
+    }
+
+    impl Harness {
+        fn new(n: usize) -> Self {
+            use crate::core::captions::Word;
+            let video = std::path::PathBuf::from(std::env::var("TEST_VIDEO").unwrap());
+            let mut p = crate::ui::editor::new_project("panel-test", &[video], None).unwrap();
+            for k in 0..n {
+                let mut w = Word { manual: true, break_after: true, ..Word::new(&format!("caption {k}"), k as f64, k as f64 + 0.9) };
+                w.doubt = k == 3;
+                p.words.push(w);
+            }
+            let ed = Editor::open(p, std::sync::Arc::new(crate::media::store::Store::new()));
+            let ctx = egui::Context::default();
+            crate::ui::theme::install(&ctx);
+            let mut h = Harness { ctx, ed };
+            h.frame(vec![]);
+            h
+        }
+        fn frame(&mut self, events: Vec<Event>) {
+            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(W, 900.0))), events, ..Default::default() };
+            let ed = &mut self.ed;
+            let mut out = self.ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show_inside(ui, |ui| super::show(ui, ed));
+            });
+            out.textures_delta.clear();
+        }
+        /// Frames until the list stops moving (scrolling is animated), then fresh row positions.
+        fn settle(&mut self) {
+            let off = |h: &Self| h.ctx.data(|d| d.get_temp::<f32>(egui::Id::new("caplist-off")));
+            for _ in 0..300 {
+                let o = off(self);
+                self.frame(vec![]);
+                if o.is_some() && off(self) == o {
+                    break;
+                }
+            }
+            self.clear_rows();
+            self.frame(vec![]);
+        }
+        fn click(&mut self, pos: Pos2) {
+            self.frame(vec![Event::PointerMoved(pos)]);
+            self.frame(vec![Event::PointerButton { pos, button: PointerButton::Primary, pressed: true, modifiers: Default::default() }]);
+            self.frame(vec![Event::PointerButton { pos, button: PointerButton::Primary, pressed: false, modifiers: Default::default() }]);
+            self.settle();
+        }
+        fn hover(&mut self, pos: Pos2) {
+            self.frame(vec![Event::PointerMoved(pos)]);
+            self.settle();
+        }
+        fn scroll(&mut self, at: Pos2, dy: f32) {
+            self.frame(vec![Event::PointerMoved(at)]);
+            self.frame(vec![Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: vec2(0.0, dy),
+                phase: egui::TouchPhase::Move,
+                modifiers: Default::default(),
+            }]);
+            self.settle();
+        }
+        /// Where row `i` was drawn last (None when it is not drawn).
+        fn row(&self, i: usize) -> Option<Rect> {
+            self.ctx.data(|d| d.get_temp::<Rect>(egui::Id::new(("caprow", i))))
+        }
+        fn clear_rows(&self) {
+            let n = self.ed.captions.len();
+            self.ctx.data_mut(|d| (0..n).for_each(|i| d.remove::<Rect>(egui::Id::new(("caprow", i)))));
+        }
+        fn list_clip(&self) -> Rect {
+            self.ctx.data(|d| d.get_temp::<Rect>(egui::Id::new("caplist-clip"))).unwrap()
+        }
+    }
+
     /// Clicks the trash icon of caption rows in the real panel: deleting must never panic.
     #[test]
     #[ignore = "needs FFmpeg and TEST_VIDEO"]
     fn deleting_from_the_list_does_not_panic() {
-        use crate::core::captions::Word;
-        let video = std::path::PathBuf::from(std::env::var("TEST_VIDEO").unwrap());
-        let mut p = crate::ui::editor::new_project("panel-test", &[video], None).unwrap();
-        for k in 0..6 {
-            p.words.push(Word { manual: true, break_after: true, ..Word::new(&format!("w{k}"), k as f64, k as f64 + 0.9) });
+        let mut h = Harness::new(6);
+        assert_eq!(h.ed.captions.len(), 6);
+        for _ in 0..6 {
+            let Some(r) = (0..h.ed.captions.len()).filter_map(|i| h.row(i)).next() else { break };
+            h.hover(r.center());
+            let trash = super::trash_rect(r.shrink2(vec2(6.0, 3.0)), super::marker(&h.ed, 0).is_some());
+            h.click(trash.center());
         }
-        let mut ed = super::Editor::open(p, std::sync::Arc::new(crate::media::store::Store::new()));
-        let ctx = egui::Context::default();
-        crate::ui::theme::install(&ctx);
-        let mut events: Vec<egui::Event> = vec![];
-        let mut frame = |ed: &mut super::Editor, events: Vec<egui::Event>| {
-            let input =
-                egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(500.0, 900.0))), events, ..Default::default() };
-            let mut out = ctx.run_ui(input, |ui| {
-                egui::CentralPanel::default().show_inside(ui, |ui| super::show(ui, ed));
-            });
-            out.textures_delta.clear();
-        };
-        frame(&mut ed, vec![]);
-        let start = ed.captions.len();
-        assert_eq!(start, 6);
-        // the trash sits at the right end of each row; sweep down the panel clicking it
-        for y in (40..700).step_by(6) {
-            let pos = egui::pos2(500.0 - 8.0 - 6.0 - 14.0, y as f32);
-            events.push(egui::Event::PointerMoved(pos));
-            frame(&mut ed, std::mem::take(&mut events));
-            frame(&mut ed, vec![egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() }]);
-            frame(&mut ed, vec![egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() }]);
-            frame(&mut ed, vec![]);
+        assert!(h.ed.captions.len() < 6, "no caption was deleted");
+    }
+
+    /// Clicking a row opens it for typing and the list does not move.
+    #[test]
+    #[ignore = "needs FFmpeg and TEST_VIDEO"]
+    fn clicking_a_row_keeps_the_list_still() {
+        let mut h = Harness::new(80);
+        let clip = h.list_clip();
+        h.scroll(clip.center(), -1500.0);
+        for frac in [0.2, 0.5, 0.85] {
+            let y = clip.top() + clip.height() * frac;
+            let i = (0..80).find(|&i| h.row(i).is_some_and(|r| r.top() <= y && r.bottom() > y)).expect("a row under the pointer");
+            let before = h.row(i).unwrap();
+            h.click(pos2(before.left() + 120.0, before.center().y));
+            h.clear_rows();
+            h.settle();
+            let after = h.row(i).expect("clicked row still drawn");
+            assert!(h.ed.editing.as_ref().is_some_and(|e| e.0 == i), "row {i} opened for typing");
+            assert!((after.top() - before.top()).abs() < 0.5, "row {i} moved from {before:?} to {after:?}");
         }
-        eprintln!("captions: {start} -> {}", ed.captions.len());
-        assert!(ed.captions.len() < start, "no caption was deleted");
+    }
+
+    /// Selecting a caption elsewhere (the timeline) brings it to the middle of the list.
+    #[test]
+    #[ignore = "needs FFmpeg and TEST_VIDEO"]
+    fn timeline_selection_centres_the_row() {
+        let mut h = Harness::new(80);
+        for i in [60, 5, 40, 79] {
+            h.ed.select_caption(i, false, false);
+            h.ed.scroll_to_caption = Some((i, crate::ui::editor::CaptionScroll::Center));
+            h.clear_rows();
+            h.settle();
+            let clip = h.list_clip();
+            let r = h.row(i).expect("row drawn");
+            assert!(clip.contains_rect(r), "row {i} {r:?} visible in {clip:?}");
+            let max_off = 80.0 * super::ROW_H - clip.height();
+            let ideal = clip.center().y;
+            // centred unless the list cannot scroll that far
+            let can_centre = (i as f32 * super::ROW_H + super::ROW_H / 2.0 - clip.height() / 2.0) >= 0.0
+                && (i as f32 * super::ROW_H + super::ROW_H / 2.0 - clip.height() / 2.0) <= max_off;
+            if can_centre {
+                assert!((r.center().y - ideal).abs() < 1.0, "row {i} centre {} vs {ideal}", r.center().y);
+            }
+        }
+    }
+
+    /// The review marker stays visible on hover and has its own tooltip spot; the trash sits next to it.
+    #[test]
+    #[ignore = "needs FFmpeg and TEST_VIDEO"]
+    fn marker_and_trash_do_not_overlap() {
+        let mut h = Harness::new(10);
+        let r = h.row(3).unwrap();
+        h.hover(r.center());
+        let inner = r.shrink2(vec2(6.0, 3.0));
+        let m = super::marker_rect(inner);
+        let t = super::trash_rect(inner, true);
+        assert!(super::marker(&h.ed, 3).is_some());
+        assert!(!m.intersects(t), "marker {m:?} and trash {t:?} overlap");
     }
 }
