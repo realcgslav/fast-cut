@@ -210,8 +210,8 @@ fn transcribe_card(ui: &mut Ui, ed: &mut Editor) {
     card(ui, |ui| {
         ui.label(RichText::new(t!("Rozpoznaj mowę", "Transcribe")).font(FontId::new(15.0, bold())));
         ui.label(muted(t!(
-            "ElevenLabs Scribe v2 zapisze każde słowo z czasem. Potem tylko poprawiasz literówki.",
-            "ElevenLabs Scribe v2 transcribes every word with its timing. You only fix typos afterwards."
+            "ElevenLabs Scribe v3 zapisze każde słowo z czasem. Potem tylko poprawiasz literówki.",
+            "ElevenLabs Scribe v3 transcribes every word with its timing. You only fix typos afterwards."
         )));
         if let Some(j) = &ed.transcribing {
             ui.add_space(6.0);

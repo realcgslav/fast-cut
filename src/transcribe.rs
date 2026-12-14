@@ -1,4 +1,4 @@
-//! Speech recognition with ElevenLabs Scribe v2: each file on the track separately (in parallel), words shifted onto the track.
+//! Speech recognition with ElevenLabs Scribe v3: each file on the track separately (in parallel), words shifted onto the track.
 //! Only the parts of a file the edit uses are sent: they are cut out, joined into one audio file, and word times
 //! are mapped back to the source file.
 
@@ -10,6 +10,22 @@ use std::path::Path;
 use std::process::Stdio;
 
 const ENDPOINT: &str = "https://api.elevenlabs.io/v1/speech-to-text";
+const MODEL: &str = "scribe_v3";
+
+/// Key terms the API accepts: at most 1000, each at most 50 characters and 5 words, without `<>{}[]\`.
+/// Anything else is dropped here, so one bad term does not fail the whole request.
+fn valid_keyterms(terms: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for t in terms {
+        let t: String = t.chars().filter(|c| !"<>{}[]\\".contains(*c)).collect();
+        let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
+        if !t.is_empty() && t.chars().count() <= 50 && t.split(' ').count() <= 5 && !out.contains(&t) {
+            out.push(t);
+        }
+    }
+    out.truncate(1000);
+    out
+}
 
 /// Mono 16 kHz FLAC of the given parts of `src` (file time), joined back to back; `None` = the whole file.
 fn flac(src: &Path, dst: &Path, spans: Option<&[Span]>) -> Result<()> {
@@ -72,7 +88,7 @@ fn transcribe_audio(src: &Path, spans: Option<&[Span]>, key: &str, lang: &str, k
     flac(src, &tmp, spans)?;
     let res = (|| -> Result<Vec<Word>> {
         let mut form = reqwest::blocking::multipart::Form::new()
-            .text("model_id", "scribe_v2")
+            .text("model_id", MODEL)
             .text("timestamps_granularity", "word")
             .text("tag_audio_events", "false")
             .text("no_verbatim", "true")
@@ -82,8 +98,8 @@ fn transcribe_audio(src: &Path, spans: Option<&[Span]>, key: &str, lang: &str, k
         if !lang.is_empty() {
             form = form.text("language_code", lang.to_string());
         }
-        for k in keyterms {
-            form = form.text("keyterms", k.clone());
+        for k in valid_keyterms(keyterms) {
+            form = form.text("keyterms", k);
         }
         let client = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(20 * 60)).build()?;
         let res = client.post(ENDPOINT).header("xi-api-key", key).multipart(form).send().context(t!("połączenie z ElevenLabs", "connecting to ElevenLabs"))?;
@@ -105,6 +121,14 @@ fn transcribe_audio(src: &Path, spans: Option<&[Span]>, key: &str, lang: &str, k
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn keyterms_follow_api_limits() {
+        let long = "x".repeat(51);
+        let terms: Vec<String> =
+            ["Fast Cut", "  Nowa  [Sól] ", "", "jeden dwa trzy cztery pięć sześć", &long, "Fast Cut"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(super::valid_keyterms(&terms), ["Fast Cut", "Nowa Sól"]);
+    }
+
     use crate::core::captions::Word;
 
     #[test]

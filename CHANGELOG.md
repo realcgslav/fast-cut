@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+- Speech recognition uses ElevenLabs Scribe v3 (`scribe_v3`). Key terms are cleaned up to the API limits
+  (at most 50 characters and 5 words each, no `<>{}[]\`) instead of failing the request.
+
 ## [0.3.0] - 2026-12-14
 
 First public release.

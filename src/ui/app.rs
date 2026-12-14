@@ -876,8 +876,8 @@ impl App {
                 ui.add_space(10.0);
                 ui.label(section_label(t!("ROZPOZNAWANIE MOWY", "TRANSCRIPTION")));
                 ui.label(muted(t!(
-                    "Klucz API ElevenLabs (Scribe v2). Zostaje tylko na tym komputerze.",
-                    "ElevenLabs API key (Scribe v2). Stored only on this computer."
+                    "Klucz API ElevenLabs (Scribe v3). Zostaje tylko na tym komputerze.",
+                    "ElevenLabs API key (Scribe v3). Stored only on this computer."
                 )));
                 ui.horizontal(|ui| {
                     egui::TextEdit::singleline(&mut self.key_buf).password(true).hint_text("sk_…").desired_width(300.0).ui(ui);

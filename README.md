@@ -20,7 +20,7 @@ The interface is available in English and Polish. It follows the system language
 - Text-based editing: delete selected captions to cut the video, shorten pauses automatically.
 
 **Captions**
-- Speech recognition with [ElevenLabs Scribe v2](https://elevenlabs.io/speech-to-text) (word-level timestamps, many languages).
+- Speech recognition with [ElevenLabs Scribe v3](https://elevenlabs.io/speech-to-text) (word-level timestamps, many languages).
   Only the parts of each recording that the edit uses are sent.
 - Captions by hand: write them in the captions panel, move them and set their timing on the timeline (no transcription needed).
 - Edit the text while keeping the timing; `|` splits a caption; find & replace; spelled-out numbers → digits (Polish).
