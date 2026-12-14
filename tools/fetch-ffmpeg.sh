@@ -11,7 +11,7 @@ trap 'rm -rf "$work"' EXIT
 
 case "$os" in
   windows)
-    curl -fsSL -o "$work/ff.zip" https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 -o "$work/ff.zip" https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
     unzip -q "$work/ff.zip" -d "$work"
     dir=$(dirname "$(find "$work" -path '*/bin/ffmpeg.exe' | head -1)")
     lic="$dir/../LICENSE"
@@ -20,11 +20,11 @@ case "$os" in
     # highest release version (ffmpeg-nX.Y-latest-linux64-gpl-X.Y.tar.xz), not master
     auth=()
     [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
-    name=$(curl -fsSL "${auth[@]}" https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest \
+    name=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 "${auth[@]}" https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest \
       | grep -oE 'ffmpeg-n[0-9.]+-latest-linux64-gpl-[0-9.]+\.tar\.xz' | sort -uV | tail -1)
     [ -n "$name" ] || { echo "no matching BtbN build found" >&2; exit 1; }
     echo "downloading $name"
-    curl -fsSL -o "$work/ff.tar.xz" "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$name"
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 -o "$work/ff.tar.xz" "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$name"
     tar -xJf "$work/ff.tar.xz" -C "$work"
     dir=$(dirname "$(find "$work" -path '*/bin/ffmpeg' -type f | head -1)")
     lic="$dir/../LICENSE.txt"
