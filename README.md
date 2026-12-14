@@ -180,7 +180,7 @@ Fast Cut is released under the [MIT License](LICENSE).
 
 Release binaries embed **FFmpeg** (static GPL builds from [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds)),
 licensed under the GPL v3. FFmpeg runs as a separate process, and its license text is unpacked next to it.
-Source code: <https://ffmpeg.org>.
+Each release carries `THIRD-PARTY-LICENSES.txt` with the exact FFmpeg version and a link to its source.
 
-The typefaces in `assets/` are licensed under the [SIL Open Font License 1.1](assets/fonts/OFL-Jost.txt):
+The typefaces in `assets/` are licensed under the SIL Open Font License 1.1 ([details and license files](assets/fonts/README.md)):
 Jost, TikTok Sans, Montserrat, Poppins, Inter, Rubik, Archivo Black, Anton, Bebas Neue and Bangers.

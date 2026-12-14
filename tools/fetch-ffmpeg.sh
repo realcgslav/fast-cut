@@ -32,3 +32,13 @@ esac
 dir=$(dirname "$(find "$work" -path "*/bin/$exe" -type f | head -1)")
 
 "$root/tools/pack-ffmpeg.sh" "$dir" "$dir/../LICENSE.txt"
+
+# Which FFmpeg this is, for the GPL source offer in THIRD-PARTY-LICENSES.txt (tools/third-party-licenses.sh)
+ver=$(strings "$dir/$exe" | grep -m1 -oE 'n[0-9]+\.[0-9]+(\.[0-9]+)?-[0-9]+-g[0-9a-f]{7,}(-[0-9]{8})?' || true)
+commit=$(printf '%s' "$ver" | sed -nE 's/.*-g([0-9a-f]+).*/\1/p')
+{
+  echo "Build: $name from https://github.com/$repo (scripts that build FFmpeg and the libraries it links)"
+  echo "Version: ${ver:-unknown}"
+  [ -n "$commit" ] && echo "FFmpeg source: https://github.com/FFmpeg/FFmpeg/tree/$commit"
+} > "$root/vendor/ffmpeg-source.txt"
+cat "$root/vendor/ffmpeg-source.txt"

@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- Releases carry `THIRD-PARTY-LICENSES.txt`: the embedded FFmpeg build with its exact version and source
+  link, and the SIL OFL license of every bundled typeface (each family's own copyright notice).
+- Contributing guide, security policy and issue templates.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added
