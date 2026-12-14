@@ -88,6 +88,10 @@ pub struct Editor {
     pub show_transcribe: bool,
     pub editing: Option<(usize, String, String)>,
     pub focus_caption: Option<usize>,
+    /// when the last caption was added by hand (a quick second click must not add another one)
+    caption_added_at: Option<std::time::Instant>,
+    /// select the whole text when the caption field gets focus (a new caption's placeholder)
+    pub select_all_on_focus: bool,
     pub scroll_to_caption: Option<usize>,
     // saving
     pub dirty: bool,
@@ -155,6 +159,8 @@ impl Editor {
             show_transcribe: false,
             editing: None,
             focus_caption: None,
+            caption_added_at: None,
+            select_all_on_focus: false,
             scroll_to_caption: None,
             dirty: false,
             last_change: Instant::now(),
@@ -462,6 +468,12 @@ impl Editor {
             return;
         }
         let idx = cap.word_idx.clone();
+        if value.replace('|', "").trim().is_empty() {
+            // all text erased: the caption goes, the video stays
+            self.sel_words = idx.into_iter().collect();
+            self.delete_selected_captions();
+            return;
+        }
         let old: Vec<Word> = idx.iter().map(|&k| self.p.words[k].clone()).collect();
         let (em, cs) = (old[0].em, old[0].cs.clone());
         let manual = old[0].manual;
@@ -579,6 +591,9 @@ impl Editor {
     /// New text box on the caption track at timeline time `s` (after the caption there, if any), up to 2 s long;
     /// selected and opened for editing. Returns the new caption's index.
     pub fn add_text_caption(&mut self, s: f64) -> Option<usize> {
+        if self.caption_added_at.is_some_and(|t| t.elapsed().as_secs_f64() < 0.35) {
+            return None;
+        }
         let Some((s, e)) = self.free_slot(s) else {
             self.error(t!("Tu nie ma miejsca na napis.", "There is no room for a caption here."));
             return None;
@@ -586,9 +601,16 @@ impl Editor {
         let src = self.map.to_src(s);
         let mut w = Word::new(t!("Tekst", "Text"), src, src + (e - s));
         w.manual = true;
+        // always a caption of its own: never merged with the text before or after it
+        w.break_after = true;
         self.push_undo();
         let at = self.p.words.partition_point(|x| x.start <= src);
+        if let Some(prev) = at.checked_sub(1).and_then(|k| self.p.words.get_mut(k)) {
+            prev.break_after = true;
+            prev.join_next = false;
+        }
         self.p.words.insert(at, w);
+        self.caption_added_at = Some(std::time::Instant::now());
         self.regroup();
         self.touch();
         self.clear_selection();
@@ -599,14 +621,24 @@ impl Editor {
         Some(i)
     }
 
+    /// Removes caption `i` from the caption track (the video stays as it is).
+    pub fn delete_caption(&mut self, i: usize) {
+        let Some(c) = self.captions.get(i) else { return };
+        if self.editing.as_ref().is_some_and(|e| e.0 == i) {
+            self.editing = None;
+        }
+        self.sel_words = c.word_idx.iter().copied().collect();
+        self.delete_selected_captions();
+    }
+
     /// Removes the selected captions' text from the caption track (the video stays as it is).
     pub fn delete_selected_captions(&mut self) {
         if self.sel_words.is_empty() {
             return;
         }
         self.push_undo();
+        let n = self.selected_captions().len();
         let sel = std::mem::take(&mut self.sel_words);
-        let n = sel.len();
         let mut k = 0;
         self.p.words.retain(|_| {
             let keep = !sel.contains(&k);
@@ -617,8 +649,8 @@ impl Editor {
         self.regroup();
         self.touch();
         self.toast(t!(
-            format!("Usunięto {n} {} z napisów. Obraz bez zmian.", plural(n, "słowo", "słowa", "słów")),
-            format!("Removed {n} {} from the captions. The video is unchanged.", en_plural(n, "word", "words"))
+            format!("Usunięto {n} {}. Obraz bez zmian, Ctrl+Z cofa.", plural(n, "napis", "napisy", "napisów")),
+            format!("Deleted {n} {}. The video is unchanged, Ctrl+Z undoes.", en_plural(n, "caption", "captions"))
         ));
     }
 

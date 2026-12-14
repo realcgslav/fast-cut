@@ -28,6 +28,9 @@ pub fn show(ui: &mut Ui, ed: &mut Editor) {
     let n = ed.captions.len();
     let doubts = ed.doubt_count();
     super::widgets::panel_head(ui, t!("Napisy", "Captions"), (n > 0).then(|| n.to_string()), |ui| {
+        if icon_btn(ui, ic::PLUS, t!("Nowy napis w miejscu głowicy (T)", "New caption at the playhead (T)"), false).clicked() {
+            add_and_edit(ed, ed.head);
+        }
         if !ed.p.words.is_empty() && icon_btn(ui, ic::ARROWS_CLOCKWISE, t!("Rozpoznaj mowę ponownie", "Transcribe again"), ed.show_transcribe).clicked() {
             ed.show_transcribe = !ed.show_transcribe;
         }
@@ -116,10 +119,19 @@ pub fn show(ui: &mut Ui, ed: &mut Editor) {
             ui.label(muted(if ed.doubt_only {
                 t!("Nie ma napisów do sprawdzenia.", "No captions to review.")
             } else {
-                t!("Brak napisów. Rozpoznaj mowę, żeby je dostać.", "No captions yet. Transcribe the audio to get them.")
+                t!("Brak napisów. Rozpoznaj mowę albo dodaj napis ręcznie.", "No captions yet. Transcribe the audio or add a caption by hand.")
             }));
-            if !ed.doubt_only && button(ui, ic::WAVEFORM, t!("Rozpoznaj mowę", "Transcribe"), Kind::Primary).clicked() {
-                ed.show_transcribe = true;
+            if !ed.doubt_only {
+                ui.add_space(4.0);
+                if button(ui, ic::WAVEFORM, t!("Rozpoznaj mowę", "Transcribe"), Kind::Primary).clicked() {
+                    ed.show_transcribe = true;
+                }
+                if button(ui, ic::PLUS, t!("Dodaj napis", "Add caption"), Kind::Normal)
+                    .on_hover_text(t!("W miejscu głowicy (T)", "At the playhead (T)"))
+                    .clicked()
+                {
+                    add_and_edit(ed, ed.head);
+                }
             }
         });
         ui.add_space(list_h - 120.0);
@@ -315,11 +327,23 @@ fn insert_button(ui: &mut Ui, ed: &mut Editor, rows: &[(usize, egui::Rect)]) {
     if resp.clicked() && slot.is_some() {
         if let Some(c) = ed.captions.get(i) {
             let at = c.words.last().map(|w| w.end).unwrap_or(c.end);
-            if let Some(n) = ed.add_text_caption(at) {
-                let t = ed.captions[n].text();
-                ed.editing = Some((n, t.clone(), t));
-            }
+            add_and_edit(ed, at);
         }
+    }
+}
+
+/// New caption at timeline time `s`, opened for typing with its placeholder text selected.
+fn add_and_edit(ed: &mut Editor, s: f64) {
+    if ed.player.is_playing() {
+        ed.toggle_play();
+    }
+    if let Some((i, buf, orig)) = ed.editing.take() {
+        ed.commit_caption(i, &buf, &orig);
+    }
+    if let Some(n) = ed.add_text_caption(s) {
+        let t = ed.captions[n].text();
+        ed.editing = Some((n, t.clone(), t));
+        ed.select_all_on_focus = true;
     }
 }
 
@@ -387,6 +411,13 @@ fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) -> egui::Re
             .ui(&mut child);
         if ed.focus_caption.take().is_some() || !r.has_focus() && r.gained_focus() {
             r.request_focus();
+            if std::mem::take(&mut ed.select_all_on_focus) {
+                if let Some(mut st) = egui::TextEdit::load_state(ui.ctx(), r.id) {
+                    let n = buf.chars().count();
+                    st.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(n))));
+                    st.store(ui.ctx(), r.id);
+                }
+            }
         }
         let (buf, orig) = (buf.clone(), orig.clone());
         if r.changed() && buf.contains('|') {
@@ -410,7 +441,19 @@ fn caption_row(ui: &mut Ui, ed: &mut Editor, i: usize, active: bool) -> egui::Re
             text_rect.width(),
         );
     }
-    if em {
+    let pointer_in = ui.input(|i| i.pointer.hover_pos()).is_some_and(|q| inner.contains(q) && ui.clip_rect().contains(q));
+    if pointer_in || editing {
+        let tr = egui::Rect::from_center_size(egui::pos2(inner.right() - 14.0, inner.center().y), Vec2::splat(24.0));
+        let tresp = ui.interact(tr, ui.id().with(("cap-del", i)), Sense::click());
+        if tresp.hovered() {
+            p.rect_filled(tr, CornerRadius::same(R_SM), RED.gamma_multiply(0.18));
+        }
+        p.text(tr.center(), Align2::CENTER_CENTER, ic::TRASH, FontId::proportional(14.0), if tresp.hovered() { RED } else { DIM });
+        if tresp.on_hover_text(t!("Usuń napis (obraz zostaje)", "Delete caption (the video stays)")).clicked() {
+            ed.delete_caption(i);
+            return rect;
+        }
+    } else if em {
         p.text(
             egui::pos2(inner.right() - 12.0, inner.center().y),
             Align2::CENTER_CENTER,

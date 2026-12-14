@@ -398,6 +398,15 @@ mod tests {
     }
 
     #[test]
+    fn manual_captions_side_by_side_stay_apart() {
+        // three captions added by hand right after each other (each ends with a break)
+        let w: Vec<Word> = (0..3).map(|i| Word { manual: true, break_after: true, ..Word::new("Text", i as f64 * 2.0, i as f64 * 2.0 + 2.0) }).collect();
+        let idx: Vec<_> = w.iter().enumerate().collect();
+        let caps = group_captions(&idx, &GroupOptions::default());
+        assert_eq!(caps.iter().map(|c| c.text()).collect::<Vec<_>>(), ["Text", "Text", "Text"]);
+    }
+
+    #[test]
     fn no_sticky_end() {
         let w = ws("idziemy do sklepu po chleb i mleko");
         let idx: Vec<_> = w.iter().enumerate().collect();
